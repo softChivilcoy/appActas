@@ -5,43 +5,83 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="?android:attr/windowBackground"
-    android:focusable="true"
-    android:focusableInTouchMode="true"
-    android:clickable="true">
+    android:background="?android:attr/windowBackground">
 
-    <!-- Cabecera con Título y Botón Nueva Acta -->
+    <!-- Cabecera -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
-        android:padding="12dp"
-        android:elevation="2dp">
+        android:padding="8dp"
+        android:elevation="4dp">
 
-        <TextView
-            android:id="@+id/tvTituloHoja"
+        <ImageButton
+            android:id="@+id/btnVolver"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_menu_revert"
+            app:tint="#33BB66"
+            android:contentDescription="Volver" />
+
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_toEndOf="@id/btnVolver"
             android:layout_centerVertical="true"
-            android:layout_alignParentStart="true"
-            android:text="📂 HOJA DE RUTA"
-            android:textColor="#33BB66"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:layout_marginStart="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnNuevaActa"
+            <TextView
+                android:id="@+id/tvTituloHoja"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📂 HOJA DE RUTA"
+                android:textColor="#33BB66"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/ivOfflineStatus"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginStart="8dp"
+                android:src="@android:drawable/stat_sys_warning"
+                android:visibility="gone"
+                app:tint="#FF5555"
+                android:contentDescription="Sin conexión" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
-            android:text="NUEVA ACTA"
-            android:textSize="12sp"
-            app:icon="@drawable/ic_add"
-            android:backgroundTint="?attr/colorPrimary"
-            app:iconTint="@android:color/white"
-            android:textColor="?attr/colorOnPrimary"
-            app:cornerRadius="8dp" />
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btnActualizar"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/stat_notify_sync"
+                app:tint="?attr/colorPrimary"
+                android:contentDescription="Actualizar" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnNuevaActa"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="NUEVA ACTA"
+                android:textSize="12sp"
+                app:icon="@android:drawable/ic_input_add"
+                android:backgroundTint="#33BB66"
+                app:cornerRadius="8dp" />
+        </LinearLayout>
     </RelativeLayout>
 
     <!-- Barra de Búsqueda -->
@@ -52,69 +92,44 @@
         android:layout_height="wrap_content"
         android:layout_margin="8dp"
         android:hint="Buscar por Acta, Fecha o Persona..."
-        app:startIconDrawable="@android:drawable/ic_menu_search"
-        app:endIconMode="clear_text">
-
+        app:startIconDrawable="@android:drawable/ic_menu_search">
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etBuscar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="text"
-            android:imeOptions="actionSearch"
-            android:textSize="14sp" />
+            android:inputType="text" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <!-- Contenedor Principal (Lista y Empty State) -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- Lista de Actas -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvHojaRuta"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:padding="8dp"
-            android:clipToPadding="false"
-            android:focusable="true"
-            android:focusableInTouchMode="true" />
+            android:padding="8dp" />
 
-        <!-- 🚀 Estado Vacío (Empty State) -->
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+
         <LinearLayout
-            android:id="@+id/layoutEmptyState"
+            android:id="@+id/tvEmptyState"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="24dp"
             android:visibility="gone">
-
-            <ImageView
-                android:layout_width="80dp"
-                android:layout_height="80dp"
-                android:src="@android:drawable/ic_menu_agenda"
-                app:tint="#33BB66"
-                android:alpha="0.5" />
-
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
                 android:text="No tenés borradores pendientes"
-                android:textColor="#333333"
-                android:textSize="16sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Presioná '+ NUEVA ACTA' para comenzar"
-                android:textColor="#777777"
-                android:textSize="14sp" />
         </LinearLayout>
-
     </FrameLayout>
-
 </LinearLayout>

@@ -1,5 +1,6 @@
 package com.chivilcoyactas
 
+import android.content.Context
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.KeyEvent
@@ -36,6 +37,8 @@ class AlcoholemiaFragment : Fragment() {
     private val binding get() = _binding!!
 
     private var listaEquipos: List<AlcoholimetrosEntity> = emptyList()
+    private var listaDepositos: List<DepositoEntity> = emptyList()
+    private var listaInspectores: List<InspectorEntity> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -75,6 +78,8 @@ class AlcoholemiaFragment : Fragment() {
         // 3. Cargar catálogo de equipos y configurar el Spinner
         if (actaViewModel.tipoFormulario != TipoFormulario.INSPECCION) {
             configurarDropdownEquipos()
+            configurarDropdownDepositos()
+            configurarDropdownInspectores()
         }
 
         // 4. Cargar estado guardado en ViewModel
@@ -82,9 +87,100 @@ class AlcoholemiaFragment : Fragment() {
 
         // 5. Configurar Listeners de UI
         setupListeners()
+        setupListenersAdicionales()
 
         // 6. Configuración de Teclado y Scroll
         configurarTecladoYFocus()
+    }
+
+    private fun setupListenersAdicionales() {
+        binding.etPeritoVerificador.doOnTextChanged { text, _, _, _ ->
+            actaViewModel.peritoVerificador = text.toString()
+        }
+        binding.etObservacionesPericia.doOnTextChanged { text, _, _, _ ->
+            actaViewModel.observacionesPericia = text.toString()
+        }
+    }
+
+    private fun actualizarVisibilidadCamposExtra() {
+        val algunVehiculoSeleccionado = actaViewModel.bienesSeleccionadosIds.any { id ->
+            val bien = actaViewModel.listaTiposBienesDisponibles.find { it.id == id }
+            bien != null && (bien.nombre.contains("Vehiculo", ignoreCase = true) ||
+                    bien.nombre.contains("Vehículo", ignoreCase = true) ||
+                    bien.nombre.contains("Auto", ignoreCase = true) ||
+                    bien.nombre.contains("Moto", ignoreCase = true))
+        }
+
+        binding.cardDetalleRetencion.visibility = if (algunVehiculoSeleccionado) View.VISIBLE else View.GONE
+    }
+
+    private fun configurarDropdownDepositos() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(requireContext().applicationContext)
+            val depositosDb = db.catalogoDao().obtenerDepositos()
+
+            withContext(Dispatchers.Main) {
+                if (_binding == null) return@withContext
+                listaDepositos = depositosDb
+
+                if (listaDepositos.isNotEmpty()) {
+                    val itemsDropdown = listaDepositos.map { it.nombre }
+                    val adapter = crearAdapterLimitado(itemsDropdown)
+                    binding.spinnerDeposito.setAdapter(adapter)
+
+                    binding.spinnerDeposito.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
+
+                    binding.spinnerDeposito.setOnItemClickListener { _, _, position, _ ->
+                        val selectedName = adapter.getItem(position) ?: ""
+                        val dep = listaDepositos.find { it.nombre == selectedName }
+                        actaViewModel.idDepositoSeleccionado = dep?.id
+                        actaViewModel.nombreDepositoSeleccionado = selectedName
+
+                        binding.etPeritoVerificador.requestFocus()
+                    }
+
+                    // También actualizar si escribe manualmente (aunque sea de la lista)
+                    binding.spinnerDeposito.doOnTextChanged { text, _, _, _ ->
+                        val nombre = text.toString()
+                        actaViewModel.nombreDepositoSeleccionado = nombre
+                        val dep = listaDepositos.find { it.nombre.equals(nombre, ignoreCase = true) }
+                        actaViewModel.idDepositoSeleccionado = dep?.id
+                    }
+                }
+            }
+        }
+    }
+
+    private fun configurarDropdownInspectores() {
+        actaViewModel.obtenerInspectoresPorReparticion(requireContext()) { inspectores ->
+            if (_binding == null) return@obtenerInspectoresPorReparticion
+            listaInspectores = inspectores
+
+            if (listaInspectores.isNotEmpty()) {
+                val itemsDropdown = listaInspectores.map { it.nombreCompleto }
+                val adapter = crearAdapterLimitado(itemsDropdown)
+                binding.etPeritoVerificador.setAdapter(adapter)
+
+                binding.etPeritoVerificador.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
+
+                binding.etPeritoVerificador.setOnItemClickListener { _, _, position, _ ->
+                    val selectedName = adapter.getItem(position) ?: ""
+                    val inspector = listaInspectores.find { it.nombreCompleto == selectedName }
+                    actaViewModel.peritoVerificador = selectedName
+                    actaViewModel.idPeritoVerificador = inspector?.id
+                    (activity as? MainActivity)?.hideKeyboard()
+                    binding.etPeritoVerificador.clearFocus()
+                }
+
+                // También actualizar si escribe manualmente
+                binding.etPeritoVerificador.doOnTextChanged { text, _, _, _ ->
+                    val nombre = text.toString()
+                    actaViewModel.peritoVerificador = nombre
+                    val inspector = listaInspectores.find { it.nombreCompleto.equals(nombre, ignoreCase = true) }
+                    actaViewModel.idPeritoVerificador = inspector?.id
+                }
+            }
+        }
     }
 
     private fun evaluarVisibilidadAlcoholemia() {
@@ -215,6 +311,7 @@ class AlcoholemiaFragment : Fragment() {
 
                 if (esVehiculo) {
                     actaViewModel.retencionVehiculo = isChecked
+                    actualizarVisibilidadCamposExtra()
                 }
             }
 
@@ -294,6 +391,22 @@ class AlcoholemiaFragment : Fragment() {
         actaViewModel.alcoAprobacion = equipo.codHomologacion
     }
 
+    private fun habilitarEscrituraCamposAlco(habilitar: Boolean) {
+        binding.spinnerAlcoMarca.isEnabled = habilitar
+        binding.etAlcoModelo.isEnabled = habilitar
+        binding.etAlcoSerie.isEnabled = habilitar
+        binding.etAlcoAprobacion.isEnabled = habilitar
+
+        binding.etAlcoModelo.isFocusable = habilitar
+        binding.etAlcoModelo.isFocusableInTouchMode = habilitar
+        binding.etAlcoSerie.isFocusable = habilitar
+        binding.etAlcoSerie.isFocusableInTouchMode = habilitar
+        binding.etAlcoAprobacion.isFocusable = habilitar
+        binding.etAlcoAprobacion.isFocusableInTouchMode = habilitar
+
+        binding.spinnerAlcoMarca.inputType = if (habilitar) android.text.InputType.TYPE_CLASS_TEXT else android.text.InputType.TYPE_NULL
+    }
+
     private fun setupListeners() {
         binding.checkHacerTest.setOnCheckedChangeListener { _, isChecked ->
             actaViewModel.hacerTestAlcoholemia = isChecked
@@ -308,8 +421,17 @@ class AlcoholemiaFragment : Fragment() {
             }
         }
 
-        binding.checkPlanillaMedica.setOnCheckedChangeListener { _, isChecked ->
-            actaViewModel.seAdjuntaPlanillaMedica = isChecked
+        binding.checkSeNegoControl.setOnCheckedChangeListener { _, isChecked ->
+            actaViewModel.seNegoControl = isChecked
+            if (isChecked) {
+                // Modo escritura y vaciar
+                habilitarEscrituraCamposAlco(true)
+                limpiarCamposTest()
+                binding.etResultado.setText("0.0") // O vacío si prefiere
+                actaViewModel.ftResultado = 0.0
+            } else {
+                habilitarEscrituraCamposAlco(false)
+            }
         }
 
         setupErrorClearing()
@@ -332,6 +454,9 @@ class AlcoholemiaFragment : Fragment() {
     private fun setupErrorClearing() {
         binding.spinnerAlcoMarca.doOnTextChanged { _, _, _, _ -> binding.spinnerAlcoMarca.error = null }
         binding.etResultado.doOnTextChanged { _, _, _, _ -> binding.etResultado.error = null }
+        binding.spinnerDeposito.doOnTextChanged { _, _, _, _ -> binding.spinnerDeposito.error = null }
+        binding.etPeritoVerificador.doOnTextChanged { _, _, _, _ -> binding.etPeritoVerificador.error = null }
+        binding.etObservacionesPericia.doOnTextChanged { _, _, _, _ -> binding.etObservacionesPericia.error = null }
     }
 
     private fun procesarSiguientePaso() {
@@ -339,7 +464,16 @@ class AlcoholemiaFragment : Fragment() {
             if (!validarFormularioTest()) return
         }
 
+        if (binding.cardDetalleRetencion.visibility == View.VISIBLE) {
+            if (!validarCamposRetencion()) return
+        }
+
         guardarEnViewModel()
+
+        // Persistencia automática de borrador al avanzar
+        lifecycleScope.launch {
+            actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+        }
 
         // Si se seleccionó retención de vehículo en los CheckBoxes dinámicos
         if (actaViewModel.retencionVehiculo) {
@@ -367,6 +501,27 @@ class AlcoholemiaFragment : Fragment() {
         return esValido
     }
 
+    private fun validarCamposRetencion(): Boolean {
+        var esValido = true
+        val nombre = binding.spinnerDeposito.text.toString().trim()
+        val depId = actaViewModel.idDepositoSeleccionado
+
+        if (nombre.isEmpty()) {
+            binding.spinnerDeposito.error = "El depósito es obligatorio"
+            esValido = false
+        } else if (depId == null || depId <= 0) {
+            binding.spinnerDeposito.error = "Seleccione un depósito válido de la lista"
+            esValido = false
+        }
+
+        if (!esValido) {
+            Toast.makeText(requireContext(), "Verifique el depósito de destino", Toast.LENGTH_SHORT).show()
+            binding.spinnerDeposito.requestFocus()
+        }
+
+        return esValido
+    }
+
     private fun evaluarFlujoSecuestro() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Retención Vehicular")
@@ -380,9 +535,28 @@ class AlcoholemiaFragment : Fragment() {
             .setNegativeButton("Derivar a Inspector B") { dialog, _ ->
                 dialog.dismiss()
                 actaViewModel.modoSecuestroDerivado = true
-                findNavController().navigate(R.id.action_alcoholemia_to_testigos)
+
+                // 🚀 ADVERTENCIA DE SINCRONIZACIÓN: Si deriva, el Inspector B solo lo verá si hay señal
+                if (!isNetworkAvailable()) {
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Sin Conexión Detectada")
+                        .setMessage("Has elegido DERIVAR el secuestro, pero el dispositivo no tiene señal.\n\nPara que el Inspector B pueda ver este acta en el sistema, deberás sincronizarla cuando recuperes conexión (se hará automáticamente en segundo plano).")
+                        .setPositiveButton("Entendido") { d2, _ ->
+                            d2.dismiss()
+                            findNavController().navigate(R.id.action_alcoholemia_to_testigos)
+                        }
+                        .show()
+                } else {
+                    findNavController().navigate(R.id.action_alcoholemia_to_testigos)
+                }
             }
             .show()
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        val connectivityManager = requireContext().getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val activeNetwork = connectivityManager.activeNetworkInfo
+        return activeNetwork != null && activeNetwork.isConnected
     }
 
     private fun guardarEnViewModel() {
@@ -406,6 +580,24 @@ class AlcoholemiaFragment : Fragment() {
 
     private fun recuperarDatos() {
         if (actaViewModel.tipoFormulario != TipoFormulario.INSPECCION) {
+            // Cargar perito por defecto si está vacío
+            if (actaViewModel.peritoVerificador.isNullOrBlank()) {
+                val prefs = requireContext().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
+                actaViewModel.peritoVerificador = prefs.getString("INSPECTOR_NOMBRE", "")
+            }
+            binding.etPeritoVerificador.setText(actaViewModel.peritoVerificador)
+            binding.etObservacionesPericia.setText(actaViewModel.observacionesPericia)
+            // Nota: idPeritoVerificador se recupera implícitamente al cargar peritoVerificador y disparar el doOnTextChanged si fuera necesario, 
+            // pero lo ideal es que esté en el ViewModel.
+
+
+            actualizarVisibilidadCamposExtra()
+
+            val idDep = actaViewModel.idDepositoSeleccionado
+            if (idDep != null) {
+                binding.spinnerDeposito.setText(actaViewModel.nombreDepositoSeleccionado, false)
+            }
+
             val equipoSession = SessionManager.obtenerAlcoholimetro(requireContext())
             val marcaRaw = equipoSession["marca"] ?: ""
             val modelo = equipoSession["modelo"] ?: ""
@@ -448,13 +640,14 @@ class AlcoholemiaFragment : Fragment() {
                 binding.etResultado.setText("")
             }
 
-            binding.checkPlanillaMedica.isChecked = actaViewModel.seAdjuntaPlanillaMedica
+            binding.checkSeNegoControl.isChecked = actaViewModel.seNegoControl
+            habilitarEscrituraCamposAlco(actaViewModel.seNegoControl)
         }
     }
 
     private fun limpiarCamposTest() {
-        binding.checkPlanillaMedica.isChecked = false
-        actaViewModel.seAdjuntaPlanillaMedica = false
+        binding.checkSeNegoControl.isChecked = false
+        actaViewModel.seNegoControl = false
         binding.spinnerAlcoMarca.text?.clear()
         binding.etAlcoModelo.text?.clear()
         binding.etAlcoSerie.text?.clear()
@@ -491,9 +684,61 @@ class AlcoholemiaFragment : Fragment() {
             (it as? android.widget.AutoCompleteTextView)?.showDropDown()
         }
 
+        binding.spinnerDeposito.setOnFocusChangeListener { v, hasFocus ->
+            if (hasFocus) {
+                binding.spinnerDeposito.post {
+                    binding.spinnerDeposito.selectAll()
+                }
+                (v as? android.widget.AutoCompleteTextView)?.showDropDown()
+                ejecutarAutoScroll(v)
+                v.setBackgroundResource(R.drawable.bg_edittext_focused)
+            } else {
+                v.setBackgroundResource(0)
+            }
+        }
+        binding.spinnerDeposito.setOnClickListener {
+            (it as? android.widget.AutoCompleteTextView)?.showDropDown()
+        }
+
         // EditTexts
         binding.etResultado.setSelectAllOnFocus(true)
         binding.etResultado.setOnFocusChangeListener { v, hasFocus ->
+            if (hasFocus) {
+                ejecutarAutoScroll(v)
+                v.setBackgroundResource(R.drawable.bg_edittext_focused)
+            } else {
+                v.setBackgroundResource(0)
+            }
+        }
+
+        // --- 6. GESTIÓN DEL TECLADO Y FOCOS ---
+        binding.spinnerDeposito.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                actionId == android.view.inputmethod.EditorInfo.IME_ACTION_NEXT) {
+                binding.etPeritoVerificador.requestFocus()
+                (binding.etPeritoVerificador as AutoCompleteTextView).showDropDown()
+                true
+            } else false
+        }
+
+        binding.etPeritoVerificador.setOnFocusChangeListener { v, hasFocus ->
+            if (hasFocus) {
+                binding.etPeritoVerificador.post {
+                    binding.etPeritoVerificador.selectAll()
+                }
+                (v as? AutoCompleteTextView)?.showDropDown()
+                ejecutarAutoScroll(v)
+                v.setBackgroundResource(R.drawable.bg_edittext_focused)
+            } else {
+                v.setBackgroundResource(0)
+            }
+        }
+
+        binding.etPeritoVerificador.setOnClickListener {
+            (it as? AutoCompleteTextView)?.showDropDown()
+        }
+
+        binding.etObservacionesPericia.setOnFocusChangeListener { v, hasFocus ->
             if (hasFocus) {
                 ejecutarAutoScroll(v)
                 v.setBackgroundResource(R.drawable.bg_edittext_focused)

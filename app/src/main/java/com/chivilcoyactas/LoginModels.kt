@@ -33,7 +33,7 @@ data class LoginResponse(
 
 data class ActaBorradorDto(
     @SerializedName("idServer") val idServer: Int,
-    @SerializedName("nroActa") val nroActa: String,
+    @SerializedName("nroActa") val nroActa: String?,
     @SerializedName("idReparticion") val idReparticion: Int,
     @SerializedName("tipoActa") val tipoActa: Int,
     @SerializedName("fecha") val fecha: String,
@@ -43,18 +43,60 @@ data class ActaBorradorDto(
     @SerializedName("nombreCalle") val nombreCalle: String?,
     @SerializedName("alturaCalle") val alturaCalle: String?,
     @SerializedName("detalleReferencia") val detalleReferencia: String?,
+    @SerializedName("detalleFalta") val detalleFalta: String?,
     @SerializedName("observaciones") val observaciones: String?,
     @SerializedName("procTipoInmueble") val procTipoInmueble: Int?,
     @SerializedName("serie") val serie: String?,
+    @SerializedName("puntoEmisionId") val puntoEmisionId: Int?, // 🚀 NUEVO
     @SerializedName("anio") val anio: Int?,
     @SerializedName("secuencia") val secuencia: Int?,
+    @SerializedName("estado") val estado: String? = null,
     @SerializedName("faltas") val faltas: List<String>, // Lista de códigos de infracción
     @SerializedName("vinculados") val vinculados: List<VinculadoBorradorDto>,
     @SerializedName("testigos") val testigos: List<TestigoBorradorDto>? = emptyList(), // ✍️ Testigos con firma
     @SerializedName("fotos") val fotos: List<FotoBorradorDto>? = emptyList(), // 📸 Metadatos para Lazy Loading
     @SerializedName("comercio") val comercio: ComercioBorradorDto? = null,
-    @SerializedName("catastro") val catastro: CatastroBorradorDto? = null
+    @SerializedName("catastro") val catastro: CatastroBorradorDto? = null,
+    @SerializedName("esSecuestroDerivado") val esSecuestroDerivado: Boolean? = false,
+    @SerializedName("vehiculo") val vehiculo: List<VehiculoBorradorDto>? = emptyList(),
+    @SerializedName("alcoholemia") val alcoholemia: AlcoholemiaBorradorDto? = null,
+    @SerializedName("medidaPreventiva") val medidaPreventiva: MedidaPreventivaBorradorDto? = null
 )
+
+data class VehiculoBorradorDto(
+    @SerializedName("dominio") val dominio: String?,
+    @SerializedName("marca") val marca: String?,
+    @SerializedName("idMarca") val idMarca: Int?,
+    @SerializedName("modelo") val modelo: String?,
+    @SerializedName("idModelo") val idModelo: Int?,
+    @SerializedName("tipoVehiculo") val tipoVehiculo: String?,
+    @SerializedName("idTipoVehiculo") val idTipoVehiculo: Int?,
+    @SerializedName("color") val color: String?
+)
+
+data class AlcoholemiaBorradorDto(
+    @SerializedName("resultado") val resultado: Double?,
+    @SerializedName("marcaAlcoholimetro") val marca: String?,
+    @SerializedName("modeloAlcoholimetro") val modelo: String?,
+    @SerializedName("nroSerieAlcoholimetro") val serie: String?,
+    @SerializedName("codAprobacionAlcoholimetro") val codAprobacion: String?,
+    @SerializedName("seNego") val seNego: Boolean?
+)
+
+data class MedidaPreventivaBorradorDto(
+    @SerializedName("retencionVehiculo") val retencionVehiculo: Boolean?,
+    @SerializedName("retencionLicencia") val retencionLicencia: Boolean?,
+    @SerializedName("observaciones") val observaciones: String?,
+    @SerializedName("idDeposito") val idDeposito: Int?,
+    @SerializedName("nombreDeposito") val nombreDeposito: String?,
+    @SerializedName("inventario") val inventario: List<ItemInventarioBorradorDto>? = emptyList()
+)
+
+data class ItemInventarioBorradorDto(
+    @SerializedName("codigo") val codigo: String,
+    @SerializedName("valor") val valor: String
+)
+
 
 data class ComercioBorradorDto(
     @SerializedName("nombreComercio") val nombreComercio: String?,
@@ -84,6 +126,11 @@ data class TestigoBorradorDto(
     @SerializedName("nombre") val nombre: String?,
     @SerializedName("apellido") val apellido: String?,
     @SerializedName("dni") val dni: String?,
+    @SerializedName("domicilio") val domicilio: String? = null,
+    @SerializedName("altura") val altura: String? = null,
+    @SerializedName("provincia") val provincia: String? = null,
+    @SerializedName("localidad") val localidad: String? = null,
+    @SerializedName("cp") val cp: String? = null,
     @SerializedName("ruta_firma") val rutaFirma: String?
 )
 

@@ -72,7 +72,23 @@ class FirmaFragment : Fragment() {
         // 1. Configuración inicial
         generarBotonesDinamicos()
 
-        // 2. Botón volver de firma (desde el pad)
+        // Mostrar check de negativa a control si es tránsito y tiene alcoholemia habilitada
+        if (actaViewModel.tipoFormulario != TipoFormulario.INSPECCION && actaViewModel.hacerTestAlcoholemia) {
+            binding.checkSeNegoControlFirma.visibility = View.VISIBLE
+            binding.checkSeNegoControlFirma.isChecked = actaViewModel.seNegoControl
+            binding.checkSeNegoControlFirma.setOnCheckedChangeListener { _, isChecked ->
+                actaViewModel.seNegoControl = isChecked
+            }
+        } else {
+            binding.checkSeNegoControlFirma.visibility = View.GONE
+        }
+
+        // 2. Observar si se descargaron firmas asíncronamente (Lazy Loading)
+        actaViewModel.refreshFirmas.observe(viewLifecycleOwner) {
+            generarBotonesDinamicos()
+        }
+
+        // 3. Botón volver de firma (desde el pad)
         binding.btnVolverDeFirma.setOnClickListener {
             binding.layoutModoFirma.visibility = View.GONE
             binding.layoutPreparacionFirma.visibility = View.VISIBLE
@@ -115,7 +131,7 @@ class FirmaFragment : Fragment() {
             if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
                 mostrarDialogoEstadoInspeccion()
             } else {
-                guardarYEnviarAlServidor("ENVIADA")
+                guardarYTerminar("ENVIADA")
             }
         }
 
@@ -410,13 +426,18 @@ class FirmaFragment : Fragment() {
         val sdf = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
         val fechaHoy = sdf.format(Date())
 
-        val resumen = """
-        $titulo
-        NOMBRE: $nombre
-        FECHA: $fechaHoy
-    """.trimIndent()
+        val sb = StringBuilder()
+        sb.append(titulo).append("\n")
+        sb.append("NOMBRE: ").append(nombre).append("\n")
+        sb.append("FECHA: ").append(fechaHoy).append("\n")
 
-        binding.tvResumenActa.text = resumen
+        if (esInspector && actaViewModel.tipoFormulario == TipoFormulario.TRANSITO) {
+            actaViewModel.observacionesPericia?.takeIf { it.isNotBlank() }?.let {
+                sb.append("\nOBSERVACIONES PERICIA:\n").append(it).append("\n")
+            }
+        }
+
+        binding.tvResumenActa.text = sb.toString().trim()
         binding.layoutPreparacionFirma.visibility = View.GONE
         binding.layoutModoFirma.visibility = View.VISIBLE
         binding.signaturePad.clear()
@@ -494,7 +515,7 @@ class FirmaFragment : Fragment() {
                         confirmarFinalizacionTotal()
                     }
                     1 -> { // Pendiente
-                        guardarYEnviarAlServidor("BORRADOR")
+                        guardarYTerminar("BORRADOR")
                     }
                 }
             }
@@ -507,106 +528,13 @@ class FirmaFragment : Fragment() {
             .setTitle("¿Confirmar envío al Juzgado?")
             .setMessage("Una vez finalizada, no podrá editar el acta desde la hoja de ruta.")
             .setPositiveButton("SÍ, FINALIZAR") { _, _ ->
-                guardarYEnviarAlServidor("ENVIADA")
+                guardarYTerminar("ENVIADA")
             }
             .setNegativeButton("VOLVER", null)
             .show()
     }
 
-    suspend fun obtenerYSumaSecuencia(dao: PuntoSecuenciaDao, androidId: String, puntoCodigo: Int): PuntoSecuenciaEntity {
-        val anioActual = java.time.Year.now().value
-        var estado = dao.obtenerSecuenciaActual(androidId, anioActual)
-
-        if (estado == null) {
-            // Si no existe secuencia local para este año/dispositivo, inicializamos en 0
-            estado = PuntoSecuenciaEntity(
-                androidId = androidId,
-                serie = "E",
-                puntoCodigo = puntoCodigo,
-                anio = anioActual,
-                ultimaSecuencia = 0
-            )
-            dao.insertarOActualizar(estado)
-        }
-
-        if (estado.anio != anioActual) {
-            // Cambio de año -> reinicia secuencia a 0
-            estado = estado.copy(anio = anioActual, ultimaSecuencia = 0)
-            dao.insertarOActualizar(estado)
-        }
-
-        // Incrementar en 1 la secuencia
-        val nuevaSecuencia = estado.ultimaSecuencia + 1
-        dao.actualizarSecuencia(
-            androidId = androidId,
-            anio = anioActual,
-            nuevaSecuencia = nuevaSecuencia
-        )
-
-        return estado.copy(ultimaSecuencia = nuevaSecuencia)
-    }
-
-
-    object CalculadorActaHelper {
-
-        /**
-         * Replica la función PostgreSQL public.fn_calcular_dv_acta
-         */
-        fun calcularDigitoVerificador(puntoCodigo: Int, anio: Int, secuencia: Int): String {
-            // 1. Unificar a 16 caracteres con ceros a la izquierda
-            val puntoStr = puntoCodigo.toString().padStart(4, '0')
-            val anioStr = anio.toString().padStart(4, '0')
-            val secuenciaStr = secuencia.toString().padStart(8, '0')
-
-            val cadena = "$puntoStr$anioStr$secuenciaStr"
-
-            var factor = 2
-            var suma = 0
-
-            // 2. Multiplicación ponderada de derecha a izquierda (ciclo 2..7)
-            for (i in cadena.length - 1 downTo 0) {
-                val digito = cadena[i].digitToInt()
-                suma += digito * factor
-                factor++
-                if (factor > 7) {
-                    factor = 2
-                }
-            }
-
-            // 3. Aplicar Módulo 11
-            val resto = suma % 11
-            val dv = 11 - resto
-
-            // 4. Casos límite
-            return when (dv) {
-                11, 10 -> "0"
-                else -> dv.toString()
-            }
-        }
-
-        /**
-         * Conformar el identificador visible de 22 caracteres:
-         * [SERIE]-[PUNTO_4]-[ANIO_4]-[SECUENCIA_8]-[DV]
-         */
-        fun generarNroActa(serie: String, puntoCodigo: Int, anio: Int, secuencia: Int): String {
-            val dv = calcularDigitoVerificador(puntoCodigo, anio, secuencia)
-
-            val serieFormatted = serie.trim().uppercase()
-            val puntoFormatted = puntoCodigo.toString().padStart(4, '0')
-            val anioFormatted = anio.toString().padStart(4, '0')
-            val secuenciaFormatted = secuencia.toString().padStart(8, '0')
-
-            return "$serieFormatted-$puntoFormatted-$anioFormatted-$secuenciaFormatted-$dv"
-        }
-
-        fun generarTokenSeguridad(nroActa: String): String {
-            val raw = nroActa + System.currentTimeMillis().toString()
-            val digest = java.security.MessageDigest.getInstance("SHA-1").digest(raw.toByteArray())
-            return digest.joinToString("") { "%02x".format(it) }.take(8).uppercase()
-        }
-    }
-
-    private fun guardarYEnviarAlServidor(estadoActa: String) {
+    private fun guardarYTerminar(estadoActa: String) {
         val loadingDialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
             .setMessage(if (estadoActa == "BORRADOR") "Guardando borrador..." else "Guardando acta...")
             .setCancelable(false)
@@ -616,465 +544,7 @@ class FirmaFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val db = AppDatabase.getDatabase(requireContext())
-
-                // 1. Obtenemos fecha y hora
-                val ahora = Date()
-                actaViewModel.fecha = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(ahora)
-                actaViewModel.hora = SimpleDateFormat("HH:mm", Locale.getDefault()).format(ahora)
-
-                val calendar = Calendar.getInstance().apply { time = ahora }
-                val diaDelMes = calendar.get(Calendar.DAY_OF_MONTH)
-
-                // Consulta offline del juzgado
-                val juzgadoAsignado = db.catalogoDao().obtenerJuzgadoPorDia(diaDelMes) ?: 1
-
-                // Inspector y Punto de Emisión desde SharedPreferences
-                val prefs = requireContext().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
-                val idInspectorLogueado = prefs.getInt("INSPECTOR_ID", -1)
-                val puntoEmisionIdLogueado = prefs.getInt("PUNTO_EMISION_ID", 0)
-                val puntoCodigoLogueado = prefs.getInt("PUNTO_EMISION_CODIGO", 0)
-                val androidIdLogueado = prefs.getString("DEVICE_ID", "") ?: ""
-
-                // 🚀 OBTENER REPARTICIÓN SELECCIONADA
-                val idReparticionSeleccionada = prefs.getInt("REPARTICION_ID", -1)
-
-                if (idReparticionSeleccionada == -1) {
-                    throw IllegalStateException("No hay una repartición seleccionada en la sesión")
-                }
-
-                val idTipoActa = actaViewModel.idTipoActaSeleccionada
-                    ?: throw IllegalStateException("No se seleccionó un tipo de acta válido")
-
-
-                val observacionesFalta= actaViewModel.ftObservaciones.trim().ifEmpty { null }
-
-                // GESTIÓN DE SECUENCIA Y SERIE
-                var serieActa = "E"
-                var anioActa = calendar.get(Calendar.YEAR)
-                var secuenciaActa = 0
-
-                // Si ya tenemos una secuencia positiva en el ViewModel, la usamos (es un borrador con secuencia)
-                if (actaViewModel.secuenciaActual > 0) {
-                    serieActa = actaViewModel.serie.ifEmpty { "E" }
-                    anioActa = if (actaViewModel.anio > 0) actaViewModel.anio else calendar.get(Calendar.YEAR)
-                    secuenciaActa = actaViewModel.secuenciaActual
-                } else {
-                    // Si es 0 o menor, necesitamos generar una nueva sí o sí para evitar el error 23514 en el servidor
-                    val secuenciaActualizada = obtenerYSumaSecuencia(
-                        dao = db.puntoSecuenciaDao(),
-                        androidId = androidIdLogueado,
-                        puntoCodigo = puntoCodigoLogueado
-                    )
-                    serieActa = secuenciaActualizada.serie
-                    anioActa = secuenciaActualizada.anio
-                    secuenciaActa = secuenciaActualizada.ultimaSecuencia
-
-                    // Actualizamos el ViewModel para que los DTOs que se generen después tengan la secuencia correcta
-                    actaViewModel.secuenciaActual = secuenciaActa
-                    actaViewModel.serie = serieActa
-                    actaViewModel.anio = anioActa
-                }
-
-                // 🚀 Generar el número de acta con la secuencia actualizada y punto de emisión dinámico
-                val nroActaGenerado = CalculadorActaHelper.generarNroActa(
-                    serie = serieActa,
-                    puntoCodigo = puntoCodigoLogueado,
-                    anio = anioActa,
-                    secuencia = secuenciaActa
-                )
-
-                actaViewModel.nroActa = nroActaGenerado
-                actaViewModel.puntoEmisionId = puntoEmisionIdLogueado
-
-                // 🚀 Generar Token de Seguridad para Validación Legal
-                val tokenSeguridad = if (actaViewModel.codigoValidacion.isNotBlank()) {
-                    actaViewModel.codigoValidacion
-                } else {
-                    CalculadorActaHelper.generarTokenSeguridad(nroActaGenerado)
-                }
-                actaViewModel.codigoValidacion = tokenSeguridad
-
-                // 🚀 Recuperar firma de perfil si existe
-                val firmaInspectorPerfil = prefs.getString("INSPECTOR_FIRMA_BASE64", null)
-
-                // 1. Guardamos Cabecera General
-                val nuevaActa = ActaEntity(
-                    // 🚀 AHORA SÍ: Si ya veníamos editando un borrador (idActaLocal > 0), mantenemos ese ID.
-                    // Si idActaLocal es 0 (acta totalmente nueva), SQLite le generará un ID nuevo.
-                    idLocal = if (actaViewModel.idActaLocal > 0) actaViewModel.idActaLocal else 0,
-                    nroActa = nroActaGenerado,
-                    tipoActa = idTipoActa,
-                    idInspector = idInspectorLogueado,
-                    fecha = actaViewModel.fecha,
-                    hora = actaViewModel.hora,
-                    latitud = actaViewModel.latitud,
-                    longitud = actaViewModel.longitud,
-                    estadoEnvio = estadoActa,
-                    idHojaRuta = actaViewModel.idHojaRuta,
-                    firmaInspectorBase64 = firmaInspectorPerfil,
-                    esOperativo = actaViewModel.esOperativo,
-                    ejidoUrbano = actaViewModel.ejidoUrbano,
-                    nombreCalle = actaViewModel.calle,
-                    alturaCalle = actaViewModel.altura,
-                    detallePiso = actaViewModel.ubDepto,
-                    detalleReferencia = actaViewModel.ubReferencia,
-                    idJuzgado = juzgadoAsignado,
-                    idReparticion = idReparticionSeleccionada,
-                    detalleFalta = observacionesFalta,
-                    observaciones = actaViewModel.observaciones.trim().ifEmpty { null },
-                    procTipoInmueble = actaViewModel.procTipoInmueble.trim().ifEmpty { null },
-                    serie = serieActa,
-                    puntoEmisionId = puntoEmisionIdLogueado,
-                    anio = anioActa,
-                    secuencia = secuenciaActa,
-                    codigoValidacion = tokenSeguridad,
-                    firmaInspectorPath = actaViewModel.firmaInspectorPath, // 🚀 PERSISTENCIA LOCAL
-                    idServer = actaViewModel.idServer // 🚀 IMPORTANTE: MANTENER EL ID DEL SERVIDOR
-                )
-
-
-                val idLocal = db.actaDao().insertarCabecera(nuevaActa)
-                actaViewModel.idActaLocal = idLocal
-
-                // 🚀 LIMPIEZA PREVIA: Si estamos re-guardando un borrador, eliminamos datos viejos de tablas relacionadas
-                // para evitar duplicados por IDs autogenerados distintos.
-                db.actaDao().eliminarInfractoresPorActa(idLocal)
-                db.actaDao().eliminarFaltasPorActa(idLocal)
-                db.actaDao().eliminarVehiculoPorActa(idLocal)
-                db.actaDao().eliminarAlcoholemiaPorActa(idLocal)
-                db.actaDao().eliminarMedidasPreventivasPorActa(idLocal)
-                db.actaDao().eliminarBienesRetenidosPorActa(idLocal)
-                db.actaDao().eliminarSecuestrosPorActa(idLocal)
-                db.actaDao().eliminarTestigosPorActa(idLocal)
-                db.actaDao().eliminarProcedimientoPorActa(idLocal)
-                db.actaDao().eliminarComercioPorActa(idLocal)
-                db.actaDao().eliminarCatastroPorActa(idLocal)
-
-                // 2. Datos de los Infractores / Personas Vinculadas (UNIFICADO)
-                val listaInfractoresParaGuardar = mutableListOf<ActaInfractorEntity>()
-
-                if (actaViewModel.niegaDatos == 0) {
-                    // Usamos la lista priorizada y deduplicada del ViewModel
-                    actaViewModel.listaInfractores.forEach { p ->
-                        listaInfractoresParaGuardar.add(
-                            ActaInfractorEntity(
-                                actaId = idLocal,
-                                nombreCompleto = p.nombre,
-                                dni = p.dni,
-                                pais = p.pais,
-                                provincia = p.provincia,
-                                localidad = p.localidad,
-                                cp = p.cp,
-                                idPais = p.idPais ?: 32,
-                                idProvincia = p.idProvincia,
-                                idLocalidad = p.idLocalidad,
-                                idCalle = p.idCalle,
-                                calle = p.calle,
-                                altura = p.altura,
-                                niegaDatos = 0,
-                                tieneLicencia = if (p.tieneLicencia) 1 else 0,
-                                nroLicencia = p.nroLicencia,
-                                vinculoLugar = p.tipoVinculo ?: "Infractor",
-                                firmaPath = p.firmaPath
-                            )
-                        )
-                    }
-                } else {
-                    // Caso: Niega datos (1), No se encuentra (2)
-                    listaInfractoresParaGuardar.add(
-                        ActaInfractorEntity(
-                            actaId = idLocal,
-                            nombreCompleto = "",
-                            dni = "",
-                            pais = actaViewModel.paisInfractor,
-                            provincia = actaViewModel.provinciaInfractor,
-                            localidad = actaViewModel.localidadInfractor,
-                            cp = actaViewModel.cpInfractor,
-                            idPais = actaViewModel.idPaisInfractor ?: 32,
-                            idProvincia = actaViewModel.idProvinciaInfractor,
-                            idLocalidad = actaViewModel.idLocalidadInfractor,
-                            calle = "",
-                            altura = "",
-                            niegaDatos = if (actaViewModel.niegaDatos != -1) actaViewModel.niegaDatos else 1,
-                            vinculoLugar = if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO) "INFRACTOR" else "DESCONOCIDO",
-                            motivoNiega = actaViewModel.motivoDatos.trim().ifEmpty { null }
-                        )
-                    )
-                }
-
-                db.actaDao().insertarInfractores(listaInfractoresParaGuardar)
-
-                // 3. Faltas Seleccionadas
-
-
-                val listaFaltas = actaViewModel.listaFaltasSeleccionadas.map {
-                    ActaFaltasEntity(
-                        actaId = idLocal,
-                        codigoFalta = it.codigo,
-                        descripcion = it.nombre
-                        //observaciones = observacionesTexto
-                    )
-                }
-                db.actaDao().insertarFaltas(listaFaltas)
-
-                // 🚀 BIFURCACIÓN DE CIRCUITOS POR ENUM
-                when (actaViewModel.tipoFormulario) {
-
-                    TipoFormulario.TRANSITO -> {
-                        // -------------------------------------------------------------
-                        // CIRCUITO TRÁNSITO: Vehículo, Alcoholemia, Secuestro
-                        // -------------------------------------------------------------
-                        val datosVehiculo = ActaVehiculoEntity(
-                            actaId = idLocal,
-                            dominio = actaViewModel.dominio,
-
-                            // Nombres en texto siempre presentes
-                            tipoVehiculo = actaViewModel.tipoVehiculo,
-                            marca = actaViewModel.marca,
-                            modelo = actaViewModel.modelo,
-
-                            // IDs opcionales (serán null si el usuario escribió texto libre)
-                            idTipoVehiculo = actaViewModel.idTipoVehiculoSeleccionado,
-                            idMarca = actaViewModel.idMarcaSeleccionada,
-                            idModelo = actaViewModel.idModeloSeleccionado
-                        )
-
-                        db.actaDao().insertarVehiculo(datosVehiculo)
-
-                        if (actaViewModel.hacerTestAlcoholemia) {
-                            val alcoholemia = ActaAlcoholemiaEntity(
-                                actaId = idLocal,
-                                resultadoAlcoholemia = actaViewModel.ftResultado, // Puede ser 0.0 sin problema
-                                marcaAlcoholimetro = actaViewModel.alcoMarca.takeIf { !it.isNullOrBlank() } ?: "Sin Marca",
-                                modeloAlcoholimetro = actaViewModel.alcoModelo.takeIf { !it.isNullOrBlank() } ?: "S/M",
-                                nroSerieAlcoholimetro = actaViewModel.alcoSerie.takeIf { !it.isNullOrBlank() } ?: "S/N",
-                                codAprobacionAlcoholimetro = actaViewModel.alcoAprobacion.takeIf { !it.isNullOrBlank() } ?: "S/C",
-                                alcoholimetroId = actaViewModel.alcoholimetroId
-                            )
-                            db.actaDao().insertarAlcoholemia(alcoholemia)
-                        }
-
-                        // 2. Guardar Medida Preventiva base
-                        val medidasPreventivas = ActaMedidaPreventivaEntity(
-                            actaId = idLocal,
-                            realizoAlcoholemia = actaViewModel.hacerTestAlcoholemia ?: false,
-                            retencionVehiculo = actaViewModel.retencionVehiculo,
-                            retencionLicencia = actaViewModel.retencionLicencia
-                        )
-                        db.actaDao().insertarMedidasPreventivas(medidasPreventivas)
-
-                        // 3. Guardar dinámicamente los Bienes Retenidos seleccionados
-                        val bienesAInsertar = actaViewModel.bienesSeleccionadosIds.map { bienId ->
-                            ActaBienRetenidoEntity(
-                                actaId = idLocal,
-                                tipoBienId = bienId,
-                                observacion = actaViewModel.bienesDescripciones[bienId] // 🚀 Asigna la observación cargada
-                            )
-                        }
-
-                        if (bienesAInsertar.isNotEmpty()) {
-                            db.actaDao().insertarBienesRetenidos(bienesAInsertar)
-                        }
-
-                        // 4. Guardar inventario de secuestro dinámico
-                        val listaSecuestro = actaViewModel.inventarioDinamico.map { (clave, valor) ->
-                            ActaSecuestroEntity(
-                                actaId = idLocal,
-                                codigoClave = clave,
-                                valor = valor
-                            )
-                        }
-                        if (listaSecuestro.isNotEmpty()) {
-                            db.actaDao().insertarSecuestro(listaSecuestro)
-                        }
-                        
-                    }
-
-                    TipoFormulario.INSPECCION -> {
-                        // -------------------------------------------------------------
-                        // CIRCUITO INSPECCIÓN: Procedimiento, Comercio, Catastro
-                        // -------------------------------------------------------------
-
-                        // 1. Procedimiento
-                        val procedimiento = ActaProcedimientoEntity(
-                            actaId = idLocal,
-                            tipoInspeccion = actaViewModel.procAccion ?: "Inspección Gral",
-                            nroReferenciaActa = actaViewModel.procRefActa,
-                            seProcedeA = ""
-                        )
-                        db.actaDao().insertarProcedimiento(procedimiento)
-
-                        // 2. Datos de Comercio (si aplica)
-                        val nombreComer = actaViewModel.comNombreFantasia?.trim() ?: ""
-                        val rubroComer = actaViewModel.comRubro?.trim() ?: ""
-
-                        if (nombreComer.isNotEmpty() || rubroComer.isNotEmpty()) {
-                            val datosComercio = ActaComercioEntity(
-                                actaId = idLocal,
-                                nombreComercio = nombreComer,
-                                nroHabilitacionMunicipal = actaViewModel.comHabNumero,
-                                rubroComercio = rubroComer
-                            )
-                            db.actaDao().insertarComercio(datosComercio)
-                        }
-
-                        // 3. Datos Catastrales (si aplica)
-                        val datosCatastro = ActaCatastroEntity(
-                            actaId = idLocal,
-                            ctCirc = actaViewModel.catCirc,
-                            ctSecc = actaViewModel.catSeccion,
-                            ctChaqNro = actaViewModel.catChacraNro,
-                            ctChaqLet = actaViewModel.catChacraLet,
-                            ctQuinNro = actaViewModel.catQuintaNro,
-                            ctQuinLet = actaViewModel.catQuintaLet,
-                            ctFracNro = actaViewModel.catFraccionNro,
-                            ctFracLetra = actaViewModel.catFraccionLet,
-                            ctMzNro = actaViewModel.catManzanaNro,
-                            ctMzLet = actaViewModel.catManzanaLet,
-                            ctParcNro = actaViewModel.catParcelaNro,
-                            ctParcLet = actaViewModel.catParcelaLet,
-                            ctSubParc = "${actaViewModel.catSubparcelaNro} ${actaViewModel.catSubparcelaLet}".trim(),
-                            ctUf = actaViewModel.catUF,
-                            partidaMunicipal = actaViewModel.catPartidaMunicipal
-                        )
-
-                        if (!datosCatastro.esVacio()) {
-                            db.actaDao().insertarCatastro(datosCatastro)
-                        }
-                    }
-
-                    null -> throw IllegalStateException("El tipo de circuito (TRANSITO/INSPECCION) no está definido en el ViewModel")
-                }
-
-                // 7. Testigos (Compartido para ambos circuitos)
-                val listaTestigos = mutableListOf<ActaTestigoEntity>()
-
-                val dniT1 = actaViewModel.Testigo1Dni?.trim() ?: ""
-                val nombreT1 = actaViewModel.Testigo1Nombre?.trim() ?: ""
-
-                if (dniT1.isNotEmpty() || nombreT1.isNotEmpty()) {
-                    listaTestigos.add(
-                        ActaTestigoEntity(
-                            actaId = idLocal,
-                            dniOriginal = dniT1,
-                            nombreOriginal = nombreT1,
-                            paisOriginal = actaViewModel.Testigo1Pais,
-                            provinciaOriginal = actaViewModel.Testigo1Provincia.trim(),
-                            domicilioOriginal = "${actaViewModel.Testigo1Calle} ${actaViewModel.Testigo1CalleNro}".trim(),
-                            localidadOriginal = actaViewModel.Testigo1Localidad.trim(),
-                            idPaisOriginal = actaViewModel.Testigo1IdPais ?: 32,
-                            idProvinciaOriginal = actaViewModel.Testigo1IdProvincia,
-                            idLocalidadOriginal = actaViewModel.Testigo1IdLocalidad,
-                            idCalleOriginal = actaViewModel.Testigo1IdCalle,
-                            calleOriginal = actaViewModel.Testigo1Calle.trim(),
-                            alturaCalle = actaViewModel.Testigo1CalleNro.trim(),
-                            cpOriginal = actaViewModel.Testigo1Cp.trim(),
-                            firmaPath = actaViewModel.Testigo1FirmaPath
-                        )
-                    )
-                }
-
-                val dniT2 = actaViewModel.Testigo2Dni?.trim() ?: ""
-                val nombreT2 = actaViewModel.Testigo2Nombre?.trim() ?: ""
-
-                if (dniT2.isNotEmpty() || nombreT2.isNotEmpty()) {
-                    listaTestigos.add(
-                        ActaTestigoEntity(
-                            actaId = idLocal,
-                            dniOriginal = dniT2,
-                            nombreOriginal = nombreT2,
-                            paisOriginal = actaViewModel.Testigo2Pais,
-                            provinciaOriginal = actaViewModel.Testigo2Provincia.trim(),
-                            domicilioOriginal = "${actaViewModel.Testigo2Calle} ${actaViewModel.Testigo2CalleNro}".trim(),
-                            localidadOriginal = actaViewModel.Testigo2Localidad.trim(),
-                            idPaisOriginal = actaViewModel.Testigo2IdPais ?: 32,
-                            idProvinciaOriginal = actaViewModel.Testigo2IdProvincia,
-                            idLocalidadOriginal = actaViewModel.Testigo2IdLocalidad,
-                            idCalleOriginal = actaViewModel.Testigo2IdCalle,
-                            calleOriginal = actaViewModel.Testigo2Calle.trim(),
-                            alturaCalle = actaViewModel.Testigo2CalleNro.trim(),
-                            cpOriginal = actaViewModel.Testigo2Cp.trim(),
-                            firmaPath = actaViewModel.Testigo2FirmaPath
-                        )
-                    )
-                }
-
-                if (listaTestigos.isNotEmpty()) {
-                    db.actaDao().insertarTestigos(listaTestigos)
-                }
-
-                // 8. Fotos / Media (Compartido para ambos circuitos)
-                val fotosActuales = actaViewModel.listaFotos.value
-
-                // Limpiamos los registros de fotos previos para este idLocal si es una actualización
-                db.actaDao().eliminarMediaPorActaId(idLocal)
-
-                if (!fotosActuales.isNullOrEmpty()) {
-                    val listaMedia = fotosActuales.mapIndexed { indice, bitmap ->
-                        val nombreFoto = "acta_${idLocal}_foto_${indice + 1}.jpg"
-                        val rutaFisica = guardarBitmapEnAlmacenamiento(bitmap, nombreFoto)
-
-                        ActaMediaEntity(
-                            actaId = idLocal,
-                            tipoMedia = "FOTO_${indice + 1}",
-                            rutaArchivo = rutaFisica
-                        )
-                    }
-                    db.actaDao().insertarMedia(listaMedia)
-                }
-
-                // Logcat de verificación en desarrollo
-                try {
-                    val actaRecuperadaDb = db.actaDao().obtenerActaCompleta(idLocal)
-                    if (actaRecuperadaDb != null) {
-                        val dtoEnviar = com.chivilcoyactas.net.ActaMapeador.transformarAEnviarDto(actaRecuperadaDb)
-                        val gson = com.google.gson.GsonBuilder().setPrettyPrinting().create()
-                        val jsonString = gson.toJson(dtoEnviar)
-                        android.util.Log.d("JSON_ACTA_CHIVILCOY", "\n================ OBJETO JSON A ENVIAR ================\n$jsonString\n=======================================================")
-                    }
-                } catch (jsonException: Exception) {
-                    android.util.Log.e("JSON_ACTA_CHIVILCOY", "Error en Logcat de prueba: ${jsonException.message}")
-                }
-
-
-                // Solo encolamos la sincronización si el acta NO es un borrador pendiente
-                if (estadoActa == "PENDIENTE" || estadoActa == "ENVIADA" || estadoActa == "BORRADOR") {
-                   /* val restricciones = Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
-
-                    val solicitudSincro = OneTimeWorkRequestBuilder<SincronizacionWorker>()
-                        .setConstraints(restricciones)
-                        .build()
-
-                    WorkManager.getInstance(requireContext()).enqueue(solicitudSincro)*/
-                    val restricciones = Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
-
-                    // 1. Pasamos el idLocal como dato de entrada al Worker
-                    val inputData = workDataOf("ACTA_ID_LOCAL" to idLocal)
-
-                    // 2. Armamos la solicitud con reintento exponencial
-                    val solicitudSincro = OneTimeWorkRequestBuilder<SincronizacionWorker>()
-                        .setConstraints(restricciones)
-                        .setInputData(inputData)
-                        .setBackoffCriteria(
-                            BackoffPolicy.EXPONENTIAL,
-                            WorkRequest.MIN_BACKOFF_MILLIS,
-                            java.util.concurrent.TimeUnit.MILLISECONDS
-                        )
-                        .build()
-
-                    // 3. Encolamos como trabajo único usando el idLocal
-                    WorkManager.getInstance(requireContext()).enqueueUniqueWork(
-                        "sincro_acta_$idLocal",
-                        ExistingWorkPolicy.KEEP,
-                        solicitudSincro
-                    )
-                }
-
+                actaViewModel.guardarActaLocal(estadoActa)
                 withContext(Dispatchers.Main) {
                     loadingDialog.dismiss()
                     val mensaje = if (estadoActa == "BORRADOR") {
@@ -1085,7 +555,6 @@ class FirmaFragment : Fragment() {
                     Toast.makeText(requireContext(), mensaje, Toast.LENGTH_SHORT).show()
                     findNavController().navigate(R.id.action_firma_to_exito)
                 }
-
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     loadingDialog.dismiss()

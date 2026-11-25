@@ -5,6 +5,7 @@ import com.google.gson.annotations.SerializedName
 data class CabeceraDto(
     @SerializedName("id_local") val idLocal: Long,
     @SerializedName("idServer") val idServer: Long?,             // 🚀 AGREGADO: Para evitar duplicados en el server
+    @SerializedName("id") val id: Long? = null,                 // 🚀 ALIAS para backend Laravel
     @SerializedName("nro_acta") val nroActa: String,
     @SerializedName("tipoacta") val tipoActa: Int,
     @SerializedName("tipo_formulario") val tipoFormulario: String,

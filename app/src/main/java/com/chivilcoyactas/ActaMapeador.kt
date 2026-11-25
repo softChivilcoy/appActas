@@ -20,13 +20,20 @@ object ActaMapeador {
     fun transformarAEnviarDto(dbData: ActaCompletaDb): ActaEnviarDto {
         val acta = dbData.cabecera
 
-        // Si la entidad vehículo no es null en el objeto relacional de Room, es TRANSITO
-        val tipoFormularioCalculado = if (dbData.vehiculo != null) "TRANSITO" else "INSPECCION"
+        val esDerivada = dbData.medidasPreventivas?.esSecuestroDerivado == true
+        val tieneSecuestro = dbData.secuestro.isNotEmpty()
+
+        // 🚀 CRITERIO UNIFICADO: Si tiene cualquier dato de tránsito, el formulario es TRANSITO
+        val esTransito = dbData.vehiculo != null || dbData.alcoholemia != null || 
+                         dbData.bienesRetenidos.isNotEmpty() || esDerivada || tieneSecuestro
+
+        val tipoFormularioCalculado = if (esTransito) "TRANSITO" else "INSPECCION"
 
         // 1. Mapeamos la Cabecera
         val cabeceraDto = CabeceraDto(
             idLocal = acta.idLocal,
             idServer = acta.idServer,
+            id = acta.idServer, // 🚀 ALIAS para que Laravel lo reconozca como 'id'
             nroActa = acta.nroActa,
             tipoActa = acta.tipoActa,
             tipoFormulario = tipoFormularioCalculado, //
@@ -103,9 +110,6 @@ object ActaMapeador {
         }
 
         // 5. Rama Condicional: TRANSITO
-        // Comparamos el enum de la UI o consultamos si existen datos de vehículo
-        val esTransito = dbData.vehiculo != null || dbData.alcoholemia != null || dbData.bienesRetenidos.isNotEmpty()
-
         val datosTransitoDto = if (esTransito) {
 
             val vehiculoDto = dbData.vehiculo?.let {
@@ -125,16 +129,30 @@ object ActaMapeador {
                     modeloAlcoholimetro = it.modeloAlcoholimetro,
                     nroSerieAlcoholimetro = it.nroSerieAlcoholimetro,
                     codAprobacionAlcoholimetro = it.codAprobacionAlcoholimetro,
-                    alcoholimetroId = it.alcoholimetroId
+                    alcoholimetroId = it.alcoholimetroId,
+                    seNegoControl = it.seNegoControl
                 )
             }
 
-            // 1. Mapeamos la lista de Room directamente al DTO
+            // 1. Mapeamos la lista de Room al DTO desglosando los valores del inventario dinámico
             val itemsChecklist = dbData.secuestro.map { item ->
-                SecuestroChecklistDto(
-                    codigoClave = item.codigoClave,
-                    valor = item.valor
-                )
+                val valorRaw = item.valor
+                if (valorRaw.contains("|")) {
+                    val partes = valorRaw.split("|")
+                    SecuestroChecklistDto(
+                        codigoClave = item.codigoClave,
+                        valorBooleano = partes.getOrNull(0) == "S",
+                        valorTexto = partes.getOrNull(2)
+                    )
+                } else {
+                    // Fallback para tipos de datos simples (S/N o Números)
+                    val esBooleano = valorRaw == "S" || valorRaw == "N"
+                    SecuestroChecklistDto(
+                        codigoClave = item.codigoClave,
+                        valorBooleano = if (esBooleano) valorRaw == "S" else null,
+                        valorTexto = if (!esBooleano) valorRaw else null
+                    )
+                }
             }
 
             // 2. Mapeamos la lista de bienes retenidos a sus IDs correspondientes
@@ -150,16 +168,23 @@ object ActaMapeador {
             if (dbData.medidasPreventivas?.retencionVehiculo == true && listaBienesDto.none { it.tipoBienId == 1 }) {
                 listaBienesDto.add(BienRetenidoDto(tipoBienId = 1, observacion = "Vehículo retenido por acta"))
             }
-
-            // 3. Si hay ítems o hay retención de vehículo, creamos el DTO de secuestro
-            val secuestroDto = if (itemsChecklist.isNotEmpty() || dbData.medidasPreventivas?.retencionVehiculo == true) {
-                SecuestroDto(items = itemsChecklist)
+            
+            
+            // 3. Si hay ítems, retención de vehículo o es derivado, creamos el DTO de secuestro
+            val secuestroDto = if (itemsChecklist.isNotEmpty() || dbData.medidasPreventivas?.retencionVehiculo == true || esDerivada) {
+                SecuestroDto(
+                    esSecuestroDerivado = esDerivada || (itemsChecklist.isNotEmpty() && dbData.vehiculo == null),
+                    items = itemsChecklist
+                )
             } else null
 
             DatosTransitoDto(
                 vehiculo = vehiculoDto,
                 retencionLicencia = dbData.medidasPreventivas?.retencionLicencia ?: false,
                 retencionVehiculo = dbData.medidasPreventivas?.retencionVehiculo ?: false,
+                idDeposito = dbData.medidasPreventivas?.idDeposito,
+                peritoVerificador = dbData.medidasPreventivas?.idPeritoVerificador?.toString() ?: dbData.medidasPreventivas?.peritoVerificador,
+                observacionesPericia = dbData.medidasPreventivas?.observacionesPericia,
                 alcoholemia = alcoholemiaDto,
                 secuestro = secuestroDto,
                 bienesRetenidos = listaBienesDto

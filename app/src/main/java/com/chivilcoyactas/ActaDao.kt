@@ -54,7 +54,7 @@ interface ActaDao {
 
     @Transaction
     @Query("SELECT * FROM actas ORDER BY fecha DESC, hora DESC")
-    suspend fun obtenerTodasLasActas(): List<ActaCompleta>
+    suspend fun obtenerTodasLasActas(): List<ActaCompletaDb>
 
     @Transaction
     @Query("SELECT * FROM actas WHERE idLocal = :id")
@@ -80,10 +80,19 @@ interface ActaDao {
     suspend fun actualizarEstadoEnvio(idLocal: Long, nuevoEstado: String, idServer: Long?)
 
     @Query("SELECT idLocal FROM actas WHERE idServer = :idServer LIMIT 1")
-    suspend fun buscarIdLocalPorServer(idServer: Int): Long?
+    suspend fun buscarIdLocalPorServer(idServer: Long): Long?
 
     @Query("DELETE FROM actas WHERE idServer = :idServer")
-    suspend fun eliminarPorIdServer(idServer: Int)
+    suspend fun eliminarPorIdServer(idServer: Long)
+
+    @Query("SELECT idServer FROM actas WHERE idServer IS NOT NULL")
+    suspend fun obtenerTodosLosIdsServer(): List<Long>
+
+    @Query("SELECT idServer FROM actas WHERE idServer IS NOT NULL AND (idLocal IN (SELECT actaId FROM acta_vehiculo) OR idLocal IN (SELECT actaId FROM acta_medidas_preventivas WHERE esSecuestroDerivado = 1))")
+    suspend fun obtenerIdsServerTransito(): List<Long>
+
+    @Query("SELECT idServer FROM actas WHERE idServer IS NOT NULL AND idLocal NOT IN (SELECT actaId FROM acta_vehiculo UNION SELECT actaId FROM acta_medidas_preventivas WHERE esSecuestroDerivado = 1)")
+    suspend fun obtenerIdsServerInspeccion(): List<Long>
 
     // --- ELIMINACIÓN ---
 
@@ -135,6 +144,9 @@ interface ActaDao {
 
     @Query("UPDATE acta_testigos SET firmaPath = :rutaLocal WHERE id = :idTestigo")
     suspend fun actualizarRutaFirmaTestigo(idTestigo: Long, rutaLocal: String)
+
+    @Query("UPDATE actas SET firmaInspectorPath = :rutaLocal WHERE idLocal = :idLocal")
+    suspend fun actualizarRutaFirmaInspector(idLocal: Long, rutaLocal: String)
 
     // 🚀 Transacción para guardar/actualizar la sección de inspección completa
     @Transaction

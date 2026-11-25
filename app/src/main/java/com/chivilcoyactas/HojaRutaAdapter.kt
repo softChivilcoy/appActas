@@ -25,9 +25,9 @@ class HojaRutaAdapter(
         } else {
             itemsFull.filter {
                 it.nroActa?.lowercase()?.contains(query) == true ||
-                it.fecha.lowercase().contains(query) ||
-                it.infractorNombre.lowercase().contains(query) ||
-                it.calle.lowercase().contains(query)
+                it.fecha?.lowercase()?.contains(query) == true ||
+                it.getNombreAMostrar().lowercase().contains(query) ||
+                it.calle?.lowercase()?.contains(query) == true
             }
         }
         notifyDataSetChanged()
@@ -37,19 +37,28 @@ class HojaRutaAdapter(
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: ItemHojaRuta) {
-            // Asignación de datos a los campos de item_hoja_ruta.xml
-            binding.tvNroActaItem.text = item.nroActa ?: ""
+            // Asignación de datos con protección contra nulos
+            binding.tvNroActaItem.text = item.nroActa ?: "BORRADOR #${item.id}"
 
-            val direccionCompleta = if (item.altura.isNotBlank()) {
-                "${item.calle} ${item.altura}"
+            val calle = item.calle ?: ""
+            val altura = item.altura ?: ""
+            
+            val direccionCompleta = if (altura.isNotBlank()) {
+                "$calle $altura"
+            } else if (calle.isNotBlank()) {
+                calle
             } else {
-                item.calle
+                "Sin ubicación"
             }
             binding.tvDireccionHoja.text = direccionCompleta
 
-            binding.tvMotivoHoja.text = item.motivo
-            binding.tvInfractorHoja.text = if (item.infractorNombre.isNotBlank()) "Persona: ${item.infractorNombre}" else ""
-            binding.tvFechaHoja.text = item.fecha
+            binding.tvMotivoHoja.text = item.motivo ?: "Sin detalle de falta"
+            
+            // Usamos el helper que busca en infractorNombre o en el primer vinculado
+            val nombre = item.getNombreAMostrar()
+            binding.tvInfractorHoja.text = if (nombre != "Sin identificar") "Persona: $nombre" else nombre
+            
+            binding.tvFechaHoja.text = item.fecha ?: "--/--/----"
 
             // Evento de clic al seleccionar la tarjeta
             binding.root.setOnClickListener {

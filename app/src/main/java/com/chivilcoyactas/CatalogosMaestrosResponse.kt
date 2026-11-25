@@ -3,6 +3,7 @@ package com.chivilcoyactas
 import com.google.gson.annotations.SerializedName
 
 data class CatalogosMaestrosResponse(
+    @SerializedName("inspectores") val inspectores: List<InspectorDto>?,
     @SerializedName("success") val success: Boolean,
     @SerializedName("alcoholimetros") val alcoholimetros: List<AlcoholimetrosDto>,
     @SerializedName("tipos_falta") val tiposFalta: List<TipoFaltaDto>,
@@ -19,10 +20,24 @@ data class CatalogosMaestrosResponse(
     @SerializedName("param_checklist_vehicular") val paramChecklistVehicular: List<CheckVehicularDto>? ,
     @SerializedName("tipo_vehiculo_checklist") val tipoVehiculoChecklist: List<TipoVehiculoCheckDto>?,
     @SerializedName("tipo_roles_involucrado") val tipoRolesInvolucrado: List<TipoRolInvolucradoDto>?,
+    @SerializedName("depositos") val depositos: List<DepositoDto>?,
     @SerializedName("ejido_urbano") val ejidoUrbano: EjidoUrbanoDto?
 )
 
 // --- Clases Hijas (DTOs) ---
+
+data class InspectorDto(
+    @SerializedName("id") val id: Int,
+    @SerializedName("legajo") val legajo: String?,
+    @SerializedName("nombre") val nombre: String,
+    @SerializedName("apellido") val apellido: String,
+    @SerializedName("reparticion_id") val reparticionId: Int?
+)
+
+data class DepositoDto(
+    @SerializedName("id") val id: Int,
+    @SerializedName("nombre") val nombre: String
+)
 
 data class TipoRolInvolucradoDto(
     @SerializedName("id") val id: Int,

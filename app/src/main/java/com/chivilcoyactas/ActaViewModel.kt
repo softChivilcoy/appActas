@@ -4,24 +4,41 @@ import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Base64
-import java.io.ByteArrayOutputStream
-
-// 👇 AGREGÁ ESTOS IMPORTS ESPECÍFICOS DE LIFECYCLE 👇
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.liveData
+import androidx.lifecycle.viewModelScope
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkRequest
+import androidx.work.workDataOf
+import com.chivilcoyactas.net.SincronizacionWorker
 import com.chivilcoyactas.utils.FileDownloader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 enum class TipoFormulario { TRANSITO, INSPECCION }
 
-data class Infraccion(val id: Int = 0,val codigo: String, val nombre: String)
+data class Infraccion(val id: Int = 0, val codigo: String, val nombre: String)
+
+data class FotoItem(
+    val bitmap: Bitmap,
+    var rutaLocal: String? = null,
+    var urlRemota: String? = null
+)
 
 data class PersonaVinculada(
     var nombre: String = "",
@@ -39,119 +56,91 @@ data class PersonaVinculada(
     var idLocalidad: Int? = null,
     var idPais: Int? = 32,
     var tipoVinculo: String? = null,
-    var firmaPath: String? = null
+    var firmaPath: String? = null,
+    var firmaUrlRemota: String? = null
 )
 
-// 🕵️ El cambio clave: heredamos de AndroidViewModel pasándole 'application'
 class ActaViewModel(application: Application) : AndroidViewModel(application) {
 
-    // Lista maestra cargada desde la DB local al inicio
-
-    var modoSecuestroDerivado: Boolean
-        get() {
-            TODO()
-        }
-        set(value) {}
-    var firmaInfractorPath: String? = null
-    var firmaInspectorPath: String? = null
-    var firmaInspectorBase64: String? = null // 🚀 Firma del perfil cargada desde el login
-    var infractorSeNiegaAFirmar: Boolean = false
-    var procTipoInmueble: String = ""
-    var idActaLocal: Long = 0L
-    var idServer: Long? = null // 🚀 Agregado: ID que devuelve Laravel al sincronizar
-
-    // Instanciamos Room usando el 'application' que ahora sí tenemos disponible
     private val db = AppDatabase.getDatabase(application)
     private val catalogoDao = db.catalogoDao()
 
+    private val _listaFotos = MutableLiveData<List<FotoItem>>(emptyList())
+    val listaFotos: LiveData<List<FotoItem>> get() = _listaFotos
+
+    var modoSecuestroDerivado: Boolean = false
+    var firmaInfractorPath: String? = null
+    var firmaInfractorUrlRemota: String? = null
+    var firmaInspectorPath: String? = null
+    var firmaInspectorUrlRemota: String? = null
+    var firmaInspectorBase64: String? = null
+    var infractorSeNiegaAFirmar: Boolean = false
+    val refreshFirmas = MutableLiveData<Boolean>()
+    var procTipoInmueble: String = ""
+    var idActaLocal: Long = 0L
+    var idServer: Long? = null
+    var currentActaId: Long? = 0L // 🚀 Agregado para compatibilidad con HojaRutaFragment
+
     var tipoFormulario: TipoFormulario = TipoFormulario.TRANSITO
 
-    // Este bloque ahora va a compilar en verde perfecto 🚀
     val todasLasFaltas = liveData(viewModelScope.coroutineContext) {
         emit(catalogoDao.obtenerListaFaltasDirecta())
     }
 
     var listaReparticiones: List<ReparticionDto> = emptyList()
-    //var reparticionActual: String = ""
-
-
-    // 2. ID de la repartición seleccionada (AGREGAR ESTA LÍNEA)
     var idReparticionSeleccionada: Int? = null
-    var idTipoActaSeleccionada: Int? = null // tipoacta / tipo_acta_id real (1, 2, 3...)
+    var idTipoActaSeleccionada: Int? = null
 
-
-    // 1. Cargamos de Room los catálogos para vehículos
-    val todosLosTiposVehiculo = androidx.lifecycle.liveData(viewModelScope.coroutineContext) {
-        emit(catalogoDao.obtenerTiposVehiculos()) // Asegurate de que devuelva List<TipoVehiculoEntity>
+    val todosLosTiposVehiculo = liveData(viewModelScope.coroutineContext) {
+        emit(catalogoDao.obtenerTiposVehiculos())
     }
 
-    val todasLasMarcas = androidx.lifecycle.liveData(viewModelScope.coroutineContext) {
-        emit(db.catalogoDao().obtenerTodasLasMarcas()) // Agregá este método a tu DAO si falta
+    val todasLasMarcas = liveData(viewModelScope.coroutineContext) {
+        emit(catalogoDao.obtenerTodasLasMarcas())
     }
 
-
-    // 1. Exponemos los países y provincias
-    val todosLosPaises = androidx.lifecycle.liveData(viewModelScope.coroutineContext) {
+    val todosLosPaises = liveData(viewModelScope.coroutineContext) {
         emit(catalogoDao.obtenerPaises())
     }
 
-    val todasLasProvincias = androidx.lifecycle.liveData(viewModelScope.coroutineContext) {
+    val todasLasProvincias = liveData(viewModelScope.coroutineContext) {
         emit(catalogoDao.obtenerProvincias())
     }
 
-    fun obtenerProvinciasPorPais(paisId: Int) = androidx.lifecycle.liveData(viewModelScope.coroutineContext) {
+    fun obtenerProvinciasPorPais(paisId: Int) = liveData(viewModelScope.coroutineContext) {
         emit(catalogoDao.obtenerProvinciasPorPais(paisId))
     }
 
-    val todosLosRolesInvolucrado = androidx.lifecycle.liveData(viewModelScope.coroutineContext) {
+    val todosLosRolesInvolucrado = liveData(viewModelScope.coroutineContext) {
         emit(catalogoDao.obtenerTodosLosRolesInvolucrado())
     }
-
-
 
     var fecha: String = ""
     var hora: String = ""
     var catalogoCategorias: List<CategoriaEntity> = emptyList()
-
-    // Lo que el inspector selecciona en el acta actual
     var categoriasSeleccionadas = mutableListOf<String>()
-
-    // Agregá esta línea:
     var reparticionActual: String = ""
-
     var listaTiposActaDisponibles: List<TipoActaDto> = emptyList()
-
-
     var tipoActa: Int? = null
-
     var listaTiposBienesDisponibles: List<TipoBienDto> = emptyList()
     var idTipoBienSeleccionado: Int? = null
     var bienesSeleccionadosIds: MutableSet<Int> = mutableSetOf()
-
     var nroActa: String = ""
     var idSistema: String = ""
-
     var codigoValidacion: String = ""
-
     var idHojaRuta: Int? = null
     var nro: String = ""
     var nombreInfractor: String = ""
     var esNuevaActa: Boolean = false
 
-    //-------------------------------------------
-    //LOGIN
-
     var secuenciaActual: Int = 0
     var androidId: String = ""
     var serie: String = "E"
-    var anio: Int = java.time.Year.now().value
-    var puntoEmisionId: Int = 0 // Si Laravel te devuelve el ID del punto de emisión en el Login
+    var anio: Int = Calendar.getInstance().get(Calendar.YEAR)
+    var puntoEmisionId: Int = 0
 
-
-    // --- PASO 1: UBICACIÓN ---
     var esOperativo: Boolean = false
-    var ejidoUrbano: Int = -1 // -1 = Sin seleccionar, 0 = DENTRO, 1 = FUERA
-
+    var ejidoUrbano: Int = -1
     var calle: String = ""
     var altura: Int? = null
     var ubTieneDetalleAdicional: Boolean = false
@@ -160,26 +149,26 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var latitud: Double = 0.0
     var longitud: Double = 0.0
 
-    // --- PASO 2: FALTAS --
-
-    //var listaFaltasSeleccionadas: MutableList<String> = mutableListOf()
     var listaFaltasSeleccionadas: MutableList<Infraccion> = mutableListOf()
     var ftRetencion: Boolean = false
     var ftObservaciones: String = ""
-
-    //-----------------------------------
-    //PROCEDIMIENTO
 
     var procAccion: String = ""
     var procCheckComercio: Boolean = false
     var procCheckInmueble: Boolean = false
     var procCheckVehiculo: Boolean = false
     var procRefActa: String = ""
-
     var comNombreFantasia: String = ""
+    var procMotivo: String = ""
+    var procPresenteEn: String = ""
+    var procAtendidoPor: String = ""
+    var procDniAtendido: String = ""
+    var procCarácter: String = ""
     var comHabNumero: String = ""
     var comRubro: String = ""
 
+    // 🚀 AGREGADOS PARA RESTAURACIÓN
+    var procCausa: String = ""
     var catCirc: String = ""
     var catSeccion: String = ""
     var catChacraNro: String = ""
@@ -197,8 +186,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var catUF: String = ""
     var catPartidaMunicipal: String = ""
 
-    // --- PASO 3: INFRACTOR ---
-    var niegaDatos: Int = -1 // -1 = Sin seleccionar, 0 = Aporta, 1 = Niega, 2 = No se encuentra
+    var niegaDatos: Int = -1
     var motivoDatos: String = ""
     var ApellidoNombreInfractor: String = ""
     var dniInfractor: String = ""
@@ -214,13 +202,10 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var idProvinciaInfractor: Int? = null
     var idLocalidadInfractor: Int? = null
     var idPaisInfractor: Int? = null
+    var vinculoLugar: String = ""
 
-    var vinculoLugar: String = "" // Guardará los chips seleccionados "Propietario, Encargado"
-
-    // Mapa para guardar los datos de cada vínculo dinámico (solo Inspección)
     var datosPersonasVinculadas: MutableMap<String, PersonaVinculada> = mutableMapOf()
 
-    // --- PROPIEDADES DERIVADAS PARA UI ---
     val listaInfractores: List<PersonaVinculada>
         get() {
             val mapa = mutableMapOf<String, PersonaVinculada>()
@@ -240,7 +225,6 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 1. Infractor Principal / Conductor
             if (ApellidoNombreInfractor.isNotBlank() || dniInfractor.isNotBlank()) {
                 val clave = obtenerClave(dniInfractor, ApellidoNombreInfractor)
                 val rol = if (tipoFormulario == TipoFormulario.TRANSITO) "Conductor" else vinculoLugar
@@ -261,16 +245,14 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                     idLocalidad = idLocalidadInfractor,
                     idCalle = idCalleInfractor,
                     idPais = idPaisInfractor,
-                    tipoVinculo = "", // Se setea abajo por prioridad
+                    tipoVinculo = "",
                     firmaPath = firmaInfractorPath
                 )
             }
 
-            // 2. Otros Vinculados
             datosPersonasVinculadas.forEach { (rol, p) ->
                 val clave = obtenerClave(p.dni, p.nombre)
                 agregarRoles(clave, rol)
-
                 if (!mapa.containsKey(clave)) {
                     mapa[clave] = p.copy()
                 } else {
@@ -278,86 +260,56 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 3. Aplicar prioridad de roles y limpiar "Infractor"
             mapa.forEach { (clave, persona) ->
                 val roles = rolesPorClave[clave] ?: mutableSetOf()
                 if (roles.isEmpty()) roles.add("Infractor")
-
-                val esTransito = tipoFormulario == TipoFormulario.TRANSITO
-
-                // Prioridad: Propietario > Conductor > Encargado > otros
                 val prioritario = when {
                     roles.contains("Propietario") -> "Propietario"
                     roles.contains("Conductor") -> "Conductor"
                     roles.contains("Encargado") -> "Encargado"
-                    else -> {
-                        // Filtrar "Infractor" si hay cualquier otro rol
-                        val otros = roles.filter { it != "Infractor" }
-                        if (otros.isNotEmpty()) {
-                            otros.first()
-                        } else {
-                            // Si solo es infractor, en tránsito le decimos Conductor
-                            if (esTransito) "Conductor" else "Infractor"
-                        }
-                    }
+                    else -> roles.filter { it != "Infractor" }.firstOrNull() ?: (if (tipoFormulario == TipoFormulario.TRANSITO) "Conductor" else "Infractor")
                 }
                 persona.tipoVinculo = prioritario
             }
-
             return mapa.values.toList()
         }
 
-    // --- PASO 4: VEHÍCULO ---
     var tipoVehiculo: String = ""
     var idTipoVehiculoSeleccionado: Int? = null
-
     var dominio: String = ""
     var marca: String = ""
     var idMarcaSeleccionada: Int? = null
-
     var modelo: String = ""
     var idModeloSeleccionado: Int? = null
-
     var esPropietario: Boolean = true
-
     var procedimientoVeh: String = ""
 
-    // ---- PASO 5 : ALCOHOLEMIA --
-
     var hacerTestAlcoholemia: Boolean = false
-
     var alcoholimetroId: Int? = null
     var alcoMarca: String? = ""
     var alcoModelo: String? = ""
     var alcoSerie: String? = ""
     var alcoAprobacion: String? = ""
     var ftResultado: Double = 0.0
-    var seAdjuntaPlanillaMedica: Boolean = false
-
+    var seNegoControl: Boolean = false
     var retencionVehiculo: Boolean = false
-
     var retencionLicencia: Boolean = false
     var retencionAnimal: Boolean = false
-
+    var idDepositoSeleccionado: Int? = null
+    var nombreDepositoSeleccionado: String? = null
+    var peritoVerificador: String? = null
+    var idPeritoVerificador: Int? = null
+    var observacionesPericia: String? = null
     val bienesDescripciones = mutableMapOf<Int, String>()
-
-    //SECUESTRO
-
-    var tipoVehiculoIdSelected: Int = 0 // El ID numérico del vehículo seleccionado en la pantalla previa (ej. Auto=1, Moto=2)
-    val inventarioDinamico = mutableMapOf<String, String>() // Key: codigoClave -> Value: Respuesta ingresada
-
-    // ---- PASO 6 : ALCOHOLEMIA --
+    var tipoVehiculoIdSelected: Int = 0
+    val inventarioDinamico = mutableMapOf<String, String>()
     var inventarioSecuestro = mutableMapOf<String, String>()
-    // Guardará algo como: "Batería" -> "S-B" (Presente y Bueno)
     var incluyoInterior: Boolean = false
 
-
-    //  --- PASO 7 : TESTIGOS --
     var Testigo1Pais: String = "ARGENTINA"
     var Testigo1Provincia: String = "BUENOS AIRES"
     var Testigo2Pais: String = "ARGENTINA"
     var Testigo2Provincia: String = "BUENOS AIRES"
-
     var Testigo1Dni: String = ""
     var Testigo1Nombre: String = ""
     var Testigo1Calle: String = ""
@@ -369,7 +321,6 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var Testigo1IdPais: Int? = null
     var Testigo1IdCalle: Int? = null
     var Testigo1FirmaPath: String? = null
-
     var Testigo2Dni: String = ""
     var Testigo2Nombre: String = ""
     var Testigo2Calle: String = ""
@@ -382,215 +333,705 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var Testigo2IdCalle: Int? = null
     var Testigo2FirmaPath: String? = null
 
-
-    // ---- PASO 8 : FIRMA --
-
     var procedimiento: String = ""
-
     var seNiegaAFirmar: Boolean = false
-
-    // ---- PASO 9 : FIRMA --
     var observaciones: String = ""
-    //var fotosRutas: MutableList<String> = mutableListOf() // Rutas de las fotos en el celu
 
-    // Mantenemos la lista como LiveData de List<Bitmap> (inmutable hacia afuera)
-    private val _listaFotos = MutableLiveData<List<Bitmap>>(emptyList())
-    val listaFotos: LiveData<List<Bitmap>> get() = _listaFotos
+    suspend fun procesarYGuardarBorradores(borradores: List<ActaBorradorDto>) = withContext(Dispatchers.IO) {
+        // Determinamos el tipo de formulario que estamos sincronizando basándonos en los borradores que llegan
+        // Si no hay borradores, usamos el tipo de formulario actual del ViewModel.
+        val tipoSincronizado = if (borradores.isNotEmpty()) {
+            val d = borradores.first()
+            if (d.vehiculo?.isNotEmpty() == true || d.esSecuestroDerivado == true) "TRANSITO" else "INSPECCION"
+        } else {
+            tipoFormulario.name
+        }
 
-    // 🚀 1. Para cargar las fotos recuperadas de la BD al abrir un Borrador
-    fun setListaFotos(nuevasFotos: List<Bitmap>) {
-        _listaFotos.value = nuevasFotos
-    }
+        // 1. Obtener los IDs de servidor que tenemos actualmente guardados localmente PARA ESTE TIPO
+        val idsLocalesConServer = if (tipoSincronizado == "TRANSITO") {
+            db.actaDao().obtenerIdsServerTransito()
+        } else {
+            db.actaDao().obtenerIdsServerInspeccion()
+        }
 
-    // 🚀 2. Eliminar foto creando una nueva copia para notificar a la UI
-    fun eliminarFoto(index: Int) {
-        val listaActual = _listaFotos.value?.toMutableList() ?: return
-        if (index in listaActual.indices) {
-            listaActual.removeAt(index)
-            _listaFotos.value = listaActual // Emite la nueva lista mutable modificada
+        val idsNuevos = borradores.map { it.idServer.toLong() }.toSet()
+
+        // 2. Eliminar los que ya no vienen en la respuesta (fueron resueltos o eliminados en el backend)
+        for (idServ in idsLocalesConServer) {
+            if (!idsNuevos.contains(idServ)) {
+                val idLocal = db.actaDao().buscarIdLocalPorServer(idServ)
+                if (idLocal != null) {
+                    db.actaDao().eliminarActaLocalCompleta(idLocal)
+                }
+            }
+        }
+
+        // 3. Procesar e insertar/actualizar los que vienen
+        borradores.forEach { dto ->
+            val idServ = dto.idServer.toLong()
+            val existingIdLocal = db.actaDao().buscarIdLocalPorServer(idServ)
+
+            val actaCab = ActaEntity(
+                idLocal = existingIdLocal ?: 0L,
+                idServer = idServ,
+                nroActa = dto.nroActa ?: "PENDIENTE",
+                idReparticion = dto.idReparticion,
+                tipoActa = dto.tipoActa,
+                fecha = dto.fecha,
+                hora = dto.hora,
+                latitud = dto.latitud?.toDoubleOrNull() ?: 0.0,
+                longitud = dto.longitud?.toDoubleOrNull() ?: 0.0,
+                nombreCalle = dto.nombreCalle ?: "",
+                alturaCalle = dto.alturaCalle?.toIntOrNull(),
+                detalleReferencia = dto.detalleReferencia,
+                detalleFalta = dto.detalleFalta,
+                observaciones = dto.observaciones,
+                procTipoInmueble = dto.procTipoInmueble?.toString(),
+                serie = dto.serie ?: "E",
+                puntoEmisionId = dto.puntoEmisionId ?: 0, // 🚀 RECUPERAR PUNTO DE EMISIÓN ORIGINAL
+                anio = dto.anio ?: Calendar.getInstance().get(Calendar.YEAR),
+                secuencia = dto.secuencia ?: 0,
+                // 🚀 Usamos el estado real del servidor (ENVIADA para tránsito, BORRADOR para inspección)
+                estadoEnvio = dto.estado ?: "BORRADOR",
+                idInspector = getApplication<Application>().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE).getInt("INSPECTOR_ID", -1),
+                ejidoUrbano = -1
+            )
+
+            val idLocal = db.actaDao().insertarCabecera(actaCab)
+
+            // Limpiar datos previos si el acta ya existía localmente para evitar duplicados en las tablas hijas
+            if (existingIdLocal != null) {
+                db.actaDao().eliminarInfractoresPorActa(idLocal)
+                db.actaDao().eliminarFaltasPorActa(idLocal)
+                db.actaDao().eliminarVehiculoPorActa(idLocal)
+                db.actaDao().eliminarAlcoholemiaPorActa(idLocal)
+                db.actaDao().eliminarMedidasPreventivasPorActa(idLocal)
+                db.actaDao().eliminarBienesRetenidosPorActa(idLocal)
+                db.actaDao().eliminarSecuestrosPorActa(idLocal)
+                db.actaDao().eliminarTestigosPorActa(idLocal)
+                db.actaDao().eliminarProcedimientoPorActa(idLocal)
+                db.actaDao().eliminarComercioPorActa(idLocal)
+                db.actaDao().eliminarCatastroPorActa(idLocal)
+                db.actaDao().eliminarMediaPorActaId(idLocal)
+            }
+
+            db.actaDao().insertarFaltas(dto.faltas.map { cod ->
+                val desc = todasLasFaltas.value?.find { it.codigo == cod }?.descripcionCorta ?: "Falta $cod"
+                ActaFaltasEntity(actaId = idLocal, codigoFalta = cod, descripcion = desc)
+            })
+
+            db.actaDao().insertarInfractores(dto.vinculados.map { v ->
+                ActaInfractorEntity(
+                    actaId = idLocal,
+                    nombreCompleto = v.nombre ?: "",
+                    dni = v.dni ?: "",
+                    calle = v.calle ?: "",
+                    altura = v.altura ?: "",
+                    provincia = v.provincia ?: "BUENOS AIRES",
+                    localidad = v.localidad ?: "CHIVILCOY",
+                    cp = v.cp ?: "6620",
+                    nroLicencia = v.nro_licencia,
+                    vinculoLugar = v.rol_codigo ?: "INFRACTOR",
+                    firmaUrlRemota = v.rutaFirma,
+                    niegaDatos = 0
+                )
+            })
+
+            dto.testigos?.let { lista ->
+                db.actaDao().insertarTestigos(lista.map { t ->
+                    ActaTestigoEntity(
+                        actaId = idLocal,
+                        nombreOriginal = "${t.nombre ?: ""} ${t.apellido ?: ""}".trim(),
+                        dniOriginal = t.dni ?: "",
+                        domicilioOriginal = t.domicilio ?: "",
+                        alturaCalle = t.altura ?: "",
+                        provinciaOriginal = t.provincia ?: "BUENOS AIRES",
+                        localidadOriginal = t.localidad ?: "CHIVILCOY",
+                        cpOriginal = t.cp ?: "",
+                        firmaUrlRemota = t.rutaFirma
+                    )
+                })
+            }
+
+            dto.fotos?.let { lista ->
+                db.actaDao().insertarMedia(lista.map { f ->
+                    ActaMediaEntity(
+                        actaId = idLocal,
+                        tipoMedia = f.tipo,
+                        rutaArchivo = "",
+                        urlRemota = f.ruta
+                    )
+                })
+            }
+
+            // 🚀 Manejamos la lista de vehículos (tomamos el primero si existe)
+            dto.vehiculo?.firstOrNull()?.let { v ->
+                db.actaDao().insertarVehiculo(
+                    ActaVehiculoEntity(
+                        actaId = idLocal,
+                        dominio = v.dominio ?: "",
+                        marca = v.marca ?: "",
+                        idMarca = v.idMarca,
+                        modelo = v.modelo ?: "",
+                        idModelo = v.idModelo,
+                        tipoVehiculo = v.tipoVehiculo ?: "",
+                        idTipoVehiculo = v.idTipoVehiculo,
+                        color = v.color
+                    )
+                )
+            }
+
+            dto.alcoholemia?.let { a ->
+                db.actaDao().insertarAlcoholemia(
+                    ActaAlcoholemiaEntity(
+                        actaId = idLocal,
+                        resultadoAlcoholemia = a.resultado ?: 0.0,
+                        marcaAlcoholimetro = a.marca ?: "S/M",
+                        modeloAlcoholimetro = a.modelo ?: "S/M",
+                        nroSerieAlcoholimetro = a.serie ?: "S/N",
+                        codAprobacionAlcoholimetro = a.codAprobacion ?: "S/C",
+                        seNegoControl = a.seNego ?: false
+                    )
+                )
+            }
+
+            // 🚀 Persistencia del Secuestro Derivado (Criterio estricto)
+            val esDerivada = dto.esSecuestroDerivado == true && dto.estado == "ENVIADA"
+            
+            if (esDerivada) {
+                val m = dto.medidaPreventiva
+                db.actaDao().insertarMedidasPreventivas(
+                    ActaMedidaPreventivaEntity(
+                        actaId = idLocal,
+                        retencionVehiculo = m?.retencionVehiculo ?: true,
+                        retencionLicencia = m?.retencionLicencia ?: false,
+                        idDeposito = m?.idDeposito,
+                        nombreDeposito = m?.nombreDeposito,
+                        esSecuestroDerivado = true,
+                        observacionesMedida = m?.observaciones
+                    )
+                )
+            } else {
+                dto.medidaPreventiva?.let { m ->
+                    db.actaDao().insertarMedidasPreventivas(
+                        ActaMedidaPreventivaEntity(
+                            actaId = idLocal,
+                            retencionVehiculo = m.retencionVehiculo ?: false,
+                            retencionLicencia = m.retencionLicencia ?: false,
+                            idDeposito = m.idDeposito,
+                            nombreDeposito = m.nombreDeposito,
+                            esSecuestroDerivado = false,
+                            observacionesMedida = m.observaciones
+                        )
+                    )
+                }
+            }
+
+            // 🚀 Persistencia del Inventario Dinámico (Secuestro)
+            dto.medidaPreventiva?.inventario?.let { lista ->
+                db.actaDao().insertarSecuestro(lista.map { item ->
+                    ActaSecuestroEntity(
+                        actaId = idLocal,
+                        codigoClave = item.codigo,
+                        valor = item.valor
+                    )
+                })
+            }
+
+            dto.comercio?.let { c ->
+                db.actaDao().insertarComercio(
+                    ActaComercioEntity(
+                        actaId = idLocal,
+                        nombreComercio = c.nombreComercio ?: "",
+                        nroHabilitacionMunicipal = c.nroHabilitacion,
+                        rubroComercio = c.rubro ?: ""
+                    )
+                )
+            }
+
+            dto.catastro?.let { cat ->
+                db.actaDao().insertarCatastro(
+                    ActaCatastroEntity(
+                        actaId = idLocal,
+                        ctCirc = cat.circ,
+                        ctSecc = cat.secc,
+                        ctChaqNro = cat.chNro,
+                        ctChaqLet = cat.chLet,
+                        ctQuinNro = cat.quinNro,
+                        ctQuinLet = cat.quinLet,
+                        ctFracNro = cat.fracNro,
+                        ctFracLetra = cat.fracLetra,
+                        ctMzNro = cat.mzNro,
+                        ctMzLet = cat.mzLet,
+                        ctParcNro = cat.parcNro,
+                        ctParcLet = cat.parcLet,
+                        ctSubParc = cat.subParc,
+                        ctUf = cat.uf,
+                        partidaMunicipal = cat.partidaMunicipal
+                    )
+                )
+            }
         }
     }
 
-    // 🚀 3. Agregar foto desde la cámara
+    suspend fun guardarActaLocal(estadoActa: String): Long = withContext(Dispatchers.IO) {
+        val ahora = Date()
+        if (fecha.isBlank()) fecha = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(ahora)
+        if (hora.isBlank()) hora = SimpleDateFormat("HH:mm", Locale.getDefault()).format(ahora)
+
+        val calendar = Calendar.getInstance().apply { time = ahora }
+        val diaDelMes = calendar.get(Calendar.DAY_OF_MONTH)
+        val juzgadoAsignado = db.catalogoDao().obtenerJuzgadoPorDia(diaDelMes) ?: 1
+
+        val prefs = getApplication<Application>().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
+        val idInspectorLogueado = prefs.getInt("INSPECTOR_ID", -1)
+        val puntoEmisionIdLogueado = prefs.getInt("PUNTO_EMISION_ID", 0)
+        val puntoCodigoLogueado = prefs.getInt("PUNTO_EMISION_CODIGO", 0)
+        val androidIdLogueado = prefs.getString("DEVICE_ID", "") ?: ""
+        val idReparticionSesion = prefs.getInt("REPARTICION_ID", -1)
+        
+        val idTipoActa = idTipoActaSeleccionada ?: throw IllegalStateException("No se seleccionó un tipo de acta válido")
+
+        var serieActa = serie
+        var anioActa = if (anio > 0) anio else calendar.get(Calendar.YEAR)
+        var secuenciaActa = secuenciaActual
+        val puntoCodigoActa = puntoCodigoLogueado // Se asume el del inspector actual para la serie del dispositivo
+
+        if (secuenciaActa <= 0) {
+            val sec = obtenerYSumaSecuencia(db.puntoSecuenciaDao(), androidIdLogueado, puntoCodigoLogueado)
+            serieActa = sec.serie
+            anioActa = sec.anio
+            secuenciaActa = sec.ultimaSecuencia
+            serie = serieActa
+            anio = anioActa
+            secuenciaActual = secuenciaActa
+        }
+
+        // Si el acta ya tiene un NroActa (porque vino del servidor), respetamos sus componentes
+        // para el re-cálculo o guardado si fuera necesario.
+        val nroActaGen = if (nroActa.isNotBlank() && !esNuevaActa) {
+             nroActa 
+        } else {
+             CalculadorActaHelper.generarNroActa(serieActa, puntoCodigoActa, anioActa, secuenciaActa)
+        }
+        
+        nroActa = nroActaGen
+        // Mantenemos el puntoEmisionId original si ya existía (importado de otro dispositivo)
+        if (puntoEmisionId <= 0) {
+            puntoEmisionId = puntoEmisionIdLogueado
+        }
+
+        if (codigoValidacion.isBlank()) codigoValidacion = CalculadorActaHelper.generarTokenSeguridad(nroActaGen)
+
+        val firmaInspectorPerfil = prefs.getString("INSPECTOR_FIRMA_BASE64", null)
+
+        val nuevaActa = ActaEntity(
+            idLocal = if (idActaLocal > 0) idActaLocal else 0,
+            nroActa = nroActaGen,
+            tipoActa = idTipoActa,
+            idInspector = idInspectorLogueado,
+            fecha = fecha,
+            hora = hora,
+            latitud = latitud,
+            longitud = longitud,
+            estadoEnvio = estadoActa,
+            idHojaRuta = idHojaRuta,
+            firmaInspectorBase64 = firmaInspectorPerfil,
+            esOperativo = esOperativo,
+            ejidoUrbano = ejidoUrbano,
+            nombreCalle = calle,
+            alturaCalle = altura,
+            detallePiso = ubDepto,
+            detalleReferencia = ubReferencia,
+            idJuzgado = juzgadoAsignado,
+            idReparticion = idReparticionSeleccionada ?: idReparticionSesion,
+            detalleFalta = ftObservaciones.trim().ifEmpty { null },
+            observaciones = observaciones.trim().ifEmpty { null },
+            procTipoInmueble = procTipoInmueble.trim().ifEmpty { null },
+            serie = serieActa,
+            puntoEmisionId = puntoEmisionIdLogueado,
+            anio = anioActa,
+            secuencia = secuenciaActa,
+            codigoValidacion = codigoValidacion,
+            firmaInspectorPath = firmaInspectorPath,
+            idServer = idServer
+        )
+
+        val idLocal = db.actaDao().insertarCabecera(nuevaActa)
+        idActaLocal = idLocal
+
+        db.actaDao().eliminarInfractoresPorActa(idLocal)
+        db.actaDao().eliminarFaltasPorActa(idLocal)
+        db.actaDao().eliminarVehiculoPorActa(idLocal)
+        db.actaDao().eliminarAlcoholemiaPorActa(idLocal)
+        db.actaDao().eliminarMedidasPreventivasPorActa(idLocal)
+        db.actaDao().eliminarBienesRetenidosPorActa(idLocal)
+        db.actaDao().eliminarSecuestrosPorActa(idLocal)
+        db.actaDao().eliminarTestigosPorActa(idLocal)
+        db.actaDao().eliminarProcedimientoPorActa(idLocal)
+        db.actaDao().eliminarComercioPorActa(idLocal)
+        db.actaDao().eliminarCatastroPorActa(idLocal)
+
+        val listaInf = mutableListOf<ActaInfractorEntity>()
+        if (niegaDatos == 0) {
+            listaInfractores.forEach { p ->
+                listaInf.add(ActaInfractorEntity(
+                    actaId = idLocal, nombreCompleto = p.nombre, dni = p.dni, pais = p.pais, provincia = p.provincia, localidad = p.localidad, cp = p.cp,
+                    idPais = p.idPais ?: 32, idProvincia = p.idProvincia, idLocalidad = p.idLocalidad, idCalle = p.idCalle, calle = p.calle, altura = p.altura,
+                    niegaDatos = 0, tieneLicencia = if (p.tieneLicencia) 1 else 0, nroLicencia = p.nroLicencia, vinculoLugar = p.tipoVinculo ?: "Infractor", firmaPath = p.firmaPath
+                ))
+            }
+        } else {
+            listaInf.add(ActaInfractorEntity(
+                actaId = idLocal, nombreCompleto = "", dni = "", pais = paisInfractor, provincia = provinciaInfractor, localidad = localidadInfractor, cp = cpInfractor,
+                idPais = idPaisInfractor ?: 32, idProvincia = idProvinciaInfractor, idLocalidad = idLocalidadInfractor, calle = "", altura = "",
+                niegaDatos = if (niegaDatos != -1) niegaDatos else 1, vinculoLugar = if (tipoFormulario == TipoFormulario.TRANSITO) "INFRACTOR" else "DESCONOCIDO", motivoNiega = motivoDatos.trim().ifEmpty { null }
+            ))
+        }
+        db.actaDao().insertarInfractores(listaInf)
+
+        db.actaDao().insertarFaltas(listaFaltasSeleccionadas.map { ActaFaltasEntity(actaId = idLocal, codigoFalta = it.codigo, descripcion = it.nombre) })
+
+        when (tipoFormulario) {
+            TipoFormulario.TRANSITO -> {
+                db.actaDao().insertarVehiculo(ActaVehiculoEntity(actaId = idLocal, dominio = dominio, marca = marca, idMarca = idMarcaSeleccionada, modelo = modelo, idModelo = idModeloSeleccionado, tipoVehiculo = tipoVehiculo, idTipoVehiculo = idTipoVehiculoSeleccionado))
+                if (hacerTestAlcoholemia) {
+                    db.actaDao().insertarAlcoholemia(
+                        ActaAlcoholemiaEntity(
+                            actaId = idLocal,
+                            resultadoAlcoholemia = ftResultado,
+                            marcaAlcoholimetro = alcoMarca ?: "S/M",
+                            modeloAlcoholimetro = alcoModelo ?: "S/M",
+                            nroSerieAlcoholimetro = alcoSerie ?: "S/N",
+                            codAprobacionAlcoholimetro = alcoAprobacion ?: "S/C",
+                            alcoholimetroId = alcoholimetroId,
+                            seNegoControl = seNegoControl
+                        )
+                    )
+                }
+                db.actaDao().insertarMedidasPreventivas(
+                    ActaMedidaPreventivaEntity(
+                        actaId = idLocal,
+                        retencionVehiculo = retencionVehiculo,
+                        retencionLicencia = retencionLicencia,
+                        idDeposito = idDepositoSeleccionado,
+                        nombreDeposito = nombreDepositoSeleccionado,
+                        peritoVerificador = peritoVerificador,
+                        idPeritoVerificador = idPeritoVerificador,
+                        observacionesPericia = observacionesPericia,
+                        esSecuestroDerivado = modoSecuestroDerivado
+                    )
+                )
+                db.actaDao().insertarBienesRetenidos(bienesSeleccionadosIds.map { ActaBienRetenidoEntity(actaId = idLocal, tipoBienId = it, observacion = bienesDescripciones[it]) })
+                db.actaDao().insertarSecuestro(inventarioDinamico.map { ActaSecuestroEntity(actaId = idLocal, codigoClave = it.key, valor = it.value) })
+            }
+            TipoFormulario.INSPECCION -> {
+                db.actaDao().insertarProcedimiento(ActaProcedimientoEntity(actaId = idLocal, tipoInspeccion = procAccion.ifBlank { "Inspección Gral" }, nroReferenciaActa = procRefActa, seProcedeA = ""))
+                if (comNombreFantasia.isNotBlank() || comRubro.isNotBlank()) {
+                    db.actaDao().insertarComercio(ActaComercioEntity(actaId = idLocal, nombreComercio = comNombreFantasia, nroHabilitacionMunicipal = comHabNumero, rubroComercio = comRubro))
+                }
+                val cat = ActaCatastroEntity(actaId = idLocal, ctCirc = catCirc, ctSecc = catSeccion, ctChaqNro = catChacraNro, ctChaqLet = catChacraLet, ctQuinNro = catQuintaNro, ctQuinLet = catQuintaLet, ctFracNro = catFraccionNro, ctFracLetra = catFraccionLet, ctMzNro = catManzanaNro, ctMzLet = catManzanaLet, ctParcNro = catParcelaNro, ctParcLet = catParcelaLet, ctSubParc = "${catSubparcelaNro} ${catSubparcelaLet}".trim(), ctUf = catUF, partidaMunicipal = catPartidaMunicipal)
+                if (!cat.esVacio()) db.actaDao().insertarCatastro(cat)
+
+                // 🚀 AGREGADO: Si es una derivación pero el formulario base es Inspección, 
+                // persistimos los datos de secuestro de todas formas.
+                if (modoSecuestroDerivado || inventarioDinamico.isNotEmpty()) {
+                    db.actaDao().insertarMedidasPreventivas(
+                        ActaMedidaPreventivaEntity(
+                            actaId = idLocal,
+                            retencionVehiculo = retencionVehiculo,
+                            esSecuestroDerivado = true,
+                            idDeposito = idDepositoSeleccionado
+                        )
+                    )
+                    db.actaDao().insertarSecuestro(inventarioDinamico.map { ActaSecuestroEntity(actaId = idLocal, codigoClave = it.key, valor = it.value) })
+                }
+            }
+        }
+
+        val listaTest = mutableListOf<ActaTestigoEntity>()
+        if (Testigo1Dni.isNotBlank() || Testigo1Nombre.isNotBlank()) {
+            listaTest.add(ActaTestigoEntity(actaId = idLocal, dniOriginal = Testigo1Dni, nombreOriginal = Testigo1Nombre, paisOriginal = Testigo1Pais, provinciaOriginal = Testigo1Provincia, domicilioOriginal = "${Testigo1Calle} ${Testigo1CalleNro}".trim(), localidadOriginal = Testigo1Localidad, idPaisOriginal = Testigo1IdPais ?: 32, idProvinciaOriginal = Testigo1IdProvincia, idLocalidadOriginal = Testigo1IdLocalidad, idCalleOriginal = Testigo1IdCalle, calleOriginal = Testigo1Calle, alturaCalle = Testigo1CalleNro, cpOriginal = Testigo1Cp, firmaPath = Testigo1FirmaPath))
+        }
+        if (Testigo2Dni.isNotBlank() || Testigo2Nombre.isNotBlank()) {
+            listaTest.add(ActaTestigoEntity(actaId = idLocal, dniOriginal = Testigo2Dni, nombreOriginal = Testigo2Nombre, paisOriginal = Testigo2Pais, provinciaOriginal = Testigo2Provincia, domicilioOriginal = "${Testigo2Calle} ${Testigo2CalleNro}".trim(), localidadOriginal = Testigo2Localidad, idPaisOriginal = Testigo2IdPais ?: 32, idProvinciaOriginal = Testigo2IdProvincia, idLocalidadOriginal = Testigo2IdLocalidad, idCalleOriginal = Testigo2IdCalle, calleOriginal = Testigo2Calle, alturaCalle = Testigo2CalleNro, cpOriginal = Testigo2Cp, firmaPath = Testigo2FirmaPath))
+        }
+        if (listaTest.isNotEmpty()) db.actaDao().insertarTestigos(listaTest)
+
+        // 🚀 Lógica de Preservación de Media (Fotos)
+        db.actaDao().eliminarMediaPorActaId(idLocal)
+        _listaFotos.value?.let { fotos ->
+            db.actaDao().insertarMedia(fotos.mapIndexed { i, item ->
+                val r = if (item.rutaLocal != null && File(item.rutaLocal!!).exists()) {
+                    item.rutaLocal!!
+                } else {
+                    guardarBitmapEnAlmacenamiento(item.bitmap, "acta_${idLocal}_foto_${i + 1}.jpg")
+                }
+                ActaMediaEntity(
+                    actaId = idLocal, 
+                    tipoMedia = "FOTO_${i + 1}", 
+                    rutaArchivo = r,
+                    urlRemota = item.urlRemota // 👈 Preservamos el vínculo con el servidor
+                )
+            })
+        }
+
+        if (estadoActa != "BORRADOR_AUTO") {
+            val inputData = workDataOf("ACTA_ID_LOCAL" to idLocal)
+            val req = OneTimeWorkRequestBuilder<SincronizacionWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInputData(inputData)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, WorkRequest.MIN_BACKOFF_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .build()
+            WorkManager.getInstance(getApplication()).enqueueUniqueWork("sincro_acta_$idLocal", ExistingWorkPolicy.KEEP, req)
+        }
+        idLocal
+    }
+
+    private fun guardarBitmapEnAlmacenamiento(bitmap: Bitmap, nombre: String): String {
+        val folder = File(getApplication<Application>().filesDir, "fotos_actas").apply { if (!exists()) mkdirs() }
+        val file = File(folder, if (nombre.endsWith(".jpg")) nombre else "$nombre.jpg")
+        try { FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) } } catch (e: Exception) { }
+        return file.absolutePath
+    }
+
+    private suspend fun obtenerYSumaSecuencia(dao: PuntoSecuenciaDao, androidId: String, puntoCodigo: Int): PuntoSecuenciaEntity {
+        val anioAct = Calendar.getInstance().get(Calendar.YEAR)
+        var st = dao.obtenerSecuenciaActual(androidId, anioAct) ?: PuntoSecuenciaEntity(androidId, "E", puntoCodigo, anioAct, 0)
+        if (st.anio != anioAct) st = st.copy(anio = anioAct, ultimaSecuencia = 0)
+        val next = st.ultimaSecuencia + 1
+        dao.insertarOActualizar(st.copy(ultimaSecuencia = next))
+        return st.copy(ultimaSecuencia = next)
+    }
+
+    object CalculadorActaHelper {
+        fun calcularDigitoVerificador(punto: Int, anio: Int, sec: Int): String {
+            val c = "${punto.toString().padStart(4, '0')}${anio.toString().padStart(4, '0')}${sec.toString().padStart(8, '0')}"
+            var f = 2
+            var s = 0
+            for (i in c.length - 1 downTo 0) {
+                s += c[i].digitToInt() * f
+                f = if (f >= 7) 2 else f + 1
+            }
+            val dv = 11 - (s % 11)
+            return if (dv >= 10) "0" else dv.toString()
+        }
+
+        fun generarNroActa(serie: String, punto: Int, anio: Int, sec: Int) =
+            "${serie.uppercase()}-${punto.toString().padStart(4, '0')}-${anio.toString().padStart(4, '0')}-${sec.toString().padStart(8, '0')}-${calcularDigitoVerificador(punto, anio, sec)}"
+
+        fun generarTokenSeguridad(nro: String): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-1").digest((nro + System.currentTimeMillis()).toByteArray())
+            return digest.joinToString("") { "%02x".format(it) }.take(8).uppercase()
+        }
+    }
+
+    fun setListaFotos(fotos: List<Bitmap>) {
+        _listaFotos.value = fotos.map { FotoItem(it) }
+    }
+
+    fun setListaFotosCompletas(items: List<FotoItem>) {
+        _listaFotos.value = items
+    }
+
+    suspend fun sincronizarActaRemota(idServer: Long): Boolean {
+        // Como 'obtenerActasPendientes' ya descargó y guardó todo en la DB local
+        // solo verificamos que el acta exista localmente.
+        return withContext(Dispatchers.IO) {
+            val acta = db.actaDao().buscarIdLocalPorServer(idServer)
+            acta != null
+        }
+    }
+
+    fun eliminarFoto(index: Int) {
+        val currentList = _listaFotos.value ?: return
+        if (index in currentList.indices) {
+            val newList = currentList.toMutableList()
+            newList.removeAt(index)
+            _listaFotos.value = newList
+        }
+    }
+
     fun agregarFotoDesdeUri(context: Context, uri: android.net.Uri) {
         try {
-            val inputStream = context.contentResolver.openInputStream(uri)
-            val bitmapReal = BitmapFactory.decodeStream(inputStream)
-            inputStream?.close()
-
-            if (bitmapReal != null) {
-                val listaActual = _listaFotos.value?.toMutableList() ?: mutableListOf()
-                listaActual.add(bitmapReal)
-                _listaFotos.value = listaActual // Forzamos a LiveData a emitir el cambio
+            val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            if (bitmap != null) {
+                val currentList = _listaFotos.value ?: emptyList()
+                val newList = currentList.toMutableList()
+                newList.add(FotoItem(bitmap))
+                _listaFotos.value = newList
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        } catch (e: Exception) { }
     }
 
-    /**
-     * 🚀 DESCARGA BAJO DEMANDA (Lazy Loading)
-     * Escanea el acta actual en Room y descarga archivos multimedia (fotos/firmas) que tengan URL remota
-     * pero no tengan ruta local o el archivo no exista.
-     */
     fun descargarArchivosSiFaltan(actaId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
-            val actaCompleta = db.actaDao().obtenerActaCompleta(actaId) ?: return@launch
-
-            // 1. Descargar Fotos
-            actaCompleta.media.forEach { media ->
-                if (!media.urlRemota.isNullOrBlank()) {
-                    val file = File(media.rutaArchivo)
-                    if (!file.exists()) {
-                        val rutaLocal = FileDownloader.descargarYGuardar(
-                            getApplication(),
-                            media.urlRemota,
-                            "actas"
-                        )
-                        if (rutaLocal != null) {
-                            db.actaDao().actualizarRutaLocalMedia(media.id, rutaLocal)
+            try {
+                val acta = db.actaDao().obtenerActaCompleta(actaId) ?: return@launch
+                
+                // 1. Descarga de Fotos/Media de la Inspección
+                acta.media.forEach { m ->
+                    if (!m.urlRemota.isNullOrBlank() && (m.rutaArchivo.isNullOrBlank() || !File(m.rutaArchivo).exists())) {
+                        FileDownloader.descargarYGuardar(getApplication(), m.urlRemota, "actas")?.let { rutaLocal ->
+                            db.actaDao().actualizarRutaLocalMedia(m.id, rutaLocal)
                             
-                            // 📸 Si el acta descargada es la que el usuario tiene abierta, 
-                            // cargamos el Bitmap y lo agregamos a la lista en vivo.
                             if (actaId == idActaLocal) {
-                                try {
-                                    val bitmap = BitmapFactory.decodeFile(rutaLocal)
-                                    if (bitmap != null) {
-                                        withContext(Dispatchers.Main) {
-                                            val listaActual = _listaFotos.value?.toMutableList() ?: mutableListOf()
-                                            
-                                            // 🚀 EVITAR DUPLICADOS: Comprobar si ya existe un bitmap con los mismos bytes
-                                            // (Opcional, pero para mayor seguridad en Lazy Loading)
-                                            val yaExiste = listaActual.any { it.sameAs(bitmap) }
-                                            if (!yaExiste) {
-                                                listaActual.add(bitmap)
-                                                _listaFotos.value = listaActual
-                                            }
+                                BitmapFactory.decodeFile(rutaLocal)?.let { b ->
+                                    withContext(Dispatchers.Main) {
+                                        val list = _listaFotos.value?.toMutableList() ?: mutableListOf()
+                                        val existingIndex = list.indexOfFirst { it.urlRemota == m.urlRemota }
+                                        if (existingIndex != -1) {
+                                            list[existingIndex] = list[existingIndex].copy(rutaLocal = rutaLocal)
+                                        } else {
+                                            list.add(FotoItem(b, rutaLocal, m.urlRemota))
+                                        }
+                                        _listaFotos.value = list
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 🚀 NUEVO: Descarga de Firma de Inspector
+                if (!acta.cabecera.firmaInspectorUrlRemota.isNullOrBlank() && (acta.cabecera.firmaInspectorPath == null || !File(acta.cabecera.firmaInspectorPath!!).exists())) {
+                    FileDownloader.descargarYGuardar(getApplication(), acta.cabecera.firmaInspectorUrlRemota, "firmas")?.let { rutaInspector ->
+                        db.actaDao().actualizarRutaFirmaInspector(actaId, rutaInspector)
+                        if (actaId == idActaLocal) withContext(Dispatchers.Main) {
+                            firmaInspectorPath = rutaInspector
+                            refreshFirmas.value = true
+                        }
+                    }
+                }
+
+                // 2. Descarga de Firmas de Infractores/Vinculados
+                val sortedInfs = acta.infractores.sortedBy { it.id }
+                sortedInfs.forEachIndexed { index, inf ->
+                    if (!inf.firmaUrlRemota.isNullOrBlank() && (inf.firmaPath == null || !File(inf.firmaPath!!).exists())) {
+                        FileDownloader.descargarYGuardar(getApplication(), inf.firmaUrlRemota, "firmas")?.let { rutaFirma ->
+                            db.actaDao().actualizarRutaFirmaInfractor(inf.id, rutaFirma)
+                            
+                            if (actaId == idActaLocal) withContext(Dispatchers.Main) {
+                                // 🚀 EMPAREJAMIENTO POR ÍNDICE (Según el orden del servidor y listaInfractores)
+                                val vinculadosVM = listaInfractores
+                                if (index < vinculadosVM.size) {
+                                    val target = vinculadosVM[index]
+                                    val dniT = target.dni.replace(".", "").replace("-", "").trim()
+                                    val nomT = target.nombre.trim().lowercase()
+
+                                    // A. Actualizar firma principal si coincide con el target en esa posición
+                                    val dniVM = dniInfractor.replace(".", "").replace("-", "").trim()
+                                    val nomVM = ApellidoNombreInfractor.trim().lowercase()
+                                    if ((dniT.isNotEmpty() && dniT == dniVM) || (nomT.isNotEmpty() && nomT == nomVM)) {
+                                        firmaInfractorPath = rutaFirma
+                                    }
+
+                                    // B. Actualizar en el mapa de vinculados
+                                    for (entry in datosPersonasVinculadas) {
+                                        val p = entry.value
+                                        val dniP = p.dni.replace(".", "").replace("-", "").trim()
+                                        val nomP = p.nombre.trim().lowercase()
+                                        if ((dniT.isNotEmpty() && dniT == dniP) || (nomT.isNotEmpty() && nomT == nomP)) {
+                                            p.firmaPath = rutaFirma
                                         }
                                     }
-                                } catch (e: Exception) {
-                                    android.util.Log.e("ActaViewModel", "Error al decodificar foto descargada: ${e.message}")
+                                    
+                                    // C. Fallback por rol si el DNI/Nombre falló
+                                    val rol = inf.vinculoLugar ?: ""
+                                    if (rol.isNotEmpty()) {
+                                        datosPersonasVinculadas[rol]?.firmaPath = rutaFirma
+                                        
+                                        // 🚀 REFUERZO: En inspección, si es el primer vínculo y no hay firma principal, asignarla
+                                        if (firmaInfractorPath == null) {
+                                            firmaInfractorPath = rutaFirma
+                                        }
+                                    }
+
+                                    refreshFirmas.value = true
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // 2. Descargar Firmas de Infractores/Vinculados
-            actaCompleta.infractores.forEach { inf ->
-                if (!inf.firmaUrlRemota.isNullOrBlank()) {
-                    val file = inf.firmaPath?.let { File(it) }
-                    if (file == null || !file.exists()) {
-                        val rutaLocal = FileDownloader.descargarYGuardar(
-                            getApplication(),
-                            inf.firmaUrlRemota,
-                            "firmas"
-                        )
-                        if (rutaLocal != null) {
-                            db.actaDao().actualizarRutaFirmaInfractor(inf.id, rutaLocal)
+                // 3. Descarga de Firmas de Testigos
+                acta.testigos.forEach { t ->
+                    if (!t.firmaUrlRemota.isNullOrBlank() && (t.firmaPath == null || !File(t.firmaPath!!).exists())) {
+                        FileDownloader.descargarYGuardar(getApplication(), t.firmaUrlRemota, "firmas")?.let { rutaTestigo ->
+                            db.actaDao().actualizarRutaFirmaTestigo(t.id, rutaTestigo)
                             
-                            // ✍️ Actualizar firma en el ViewModel si es la acta actual
-                            if (actaId == idActaLocal) {
-                                withContext(Dispatchers.Main) {
-                                    if (tipoFormulario == TipoFormulario.TRANSITO) {
-                                        if (dniInfractor == inf.dni) firmaInfractorPath = rutaLocal
-                                    } else {
-                                        datosPersonasVinculadas[inf.vinculoLugar ?: ""]?.firmaPath = rutaLocal
+                            if (actaId == idActaLocal) withContext(Dispatchers.Main) {
+                                val dniLimpioT = t.dniOriginal.replace(".", "").replace("-", "").trim()
+                                val dniLimpioT1 = Testigo1Dni.replace(".", "").replace("-", "").trim()
+                                val dniLimpioT2 = Testigo2Dni.replace(".", "").replace("-", "").trim()
+
+                                if (dniLimpioT.isNotEmpty()) {
+                                    if (dniLimpioT == dniLimpioT1) {
+                                        Testigo1FirmaPath = rutaTestigo
+                                        refreshFirmas.value = true
+                                    }
+                                    if (dniLimpioT == dniLimpioT2) {
+                                        Testigo2FirmaPath = rutaTestigo
+                                        refreshFirmas.value = true
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-
-            // 3. Descargar Firmas de Testigos
-            actaCompleta.testigos.forEach { testigo ->
-                if (!testigo.firmaUrlRemota.isNullOrBlank()) {
-                    val file = testigo.firmaPath?.let { File(it) }
-                    if (file == null || !file.exists()) {
-                        val rutaLocal = FileDownloader.descargarYGuardar(
-                            getApplication(),
-                            testigo.firmaUrlRemota,
-                            "firmas"
-                        )
-                        if (rutaLocal != null) {
-                            db.actaDao().actualizarRutaFirmaTestigo(testigo.id, rutaLocal)
-                            
-                            // ✍️ Actualizar firmas de testigos en el ViewModel si es la acta actual
-                            if (actaId == idActaLocal) {
-                                withContext(Dispatchers.Main) {
-                                    if (Testigo1Dni == testigo.dniOriginal) Testigo1FirmaPath = rutaLocal
-                                    if (Testigo2Dni == testigo.dniOriginal) Testigo2FirmaPath = rutaLocal
-                                }
-                            }
-                        }
-                    }
-                }
+            } catch (e: Exception) {
+                // Error silencioso: si falla la red, el inspector sigue con el acta
+                android.util.Log.e("ActaViewModel", "Error en descarga de archivos: ${e.message}")
             }
         }
     }
-
-
-    /*fun agregarFoto(bitmap: Bitmap) {
-        // Redimensionamos a un tamaño razonable para un acta (ej: 1024px el lado más largo)
-        val width = 1024
-        val height = (bitmap.height * (width.toDouble() / bitmap.width)).toInt()
-        val bitmapReducido = Bitmap.createScaledBitmap(bitmap, width, height, true)
-
-        val listaActual = _listaFotos.value ?: mutableListOf()
-        listaActual.add(bitmapReducido)
-        _listaFotos.value = listaActual
-    }*/
 
     fun obtenerAlcoholimetros(context: Context, callback: (List<AlcoholimetrosEntity>) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val db = AppDatabase.getDatabase(context) // Adaptá según el nombre de tu BD
             val lista = db.catalogoDao().obtenerAlcoholimetros()
-            withContext(Dispatchers.Main) {
-                callback(lista)
-            }
+            withContext(Dispatchers.Main) { callback(lista) }
         }
     }
 
-    /**
-     * Limpia los datos para empezar un acta de cero
-     */
+    fun obtenerInspectoresPorReparticion(context: Context, callback: (List<InspectorEntity>) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val prefs = context.getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
+            val reparticionId = prefs.getInt("REPARTICION_ID", -1)
+            val lista = if (reparticionId != -1) {
+                db.catalogoDao().obtenerInspectoresPorReparticion(reparticionId)
+            } else {
+                emptyList()
+            }
+            withContext(Dispatchers.Main) { callback(lista) }
+        }
+    }
+
     fun resetearActa() {
         idActaLocal = 0L
         idServer = null
         secuenciaActual = 0
         serie = "E"
-        anio = 0
-
+        anio = Calendar.getInstance().get(Calendar.YEAR)
         nroActa = ""
         idSistema = ""
         codigoValidacion = ""
         fecha = ""
         hora = ""
-
+        modoSecuestroDerivado = false
         firmaInfractorPath = null
         firmaInspectorPath = null
         firmaInspectorBase64 = null
         infractorSeNiegaAFirmar = false
         procTipoInmueble = ""
-
-        // MODIFICACIÓN ACÁ:
-        // Si NO es un operativo, limpiamos la calle.
-        // Si ES un operativo, la dejamos para la próxima acta.
         if (!esOperativo) {
             calle = ""
-            altura = null // 🚀 Corregido de 0 a null
+            altura = null
             ubTieneDetalleAdicional = false
             ubDepto = ""
             ubReferencia = ""
             latitud = 0.0
             longitud = 0.0
         }
-
-
-
         listaFaltasSeleccionadas.clear()
         ftRetencion = false
         ftObservaciones = ""
@@ -603,7 +1044,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         comRubro = ""
         catCirc = ""
         catSeccion = ""
-        catChacraNro= ""
+        catChacraNro = ""
         catChacraLet = ""
         catQuintaNro = ""
         catQuintaLet = ""
@@ -618,7 +1059,6 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         catUF = ""
         catPartidaMunicipal = ""
         procRefActa = ""
-        procTipoInmueble = "" // 🚀 Agregado
         niegaDatos = -1
         motivoDatos = ""
         ApellidoNombreInfractor = ""
@@ -638,6 +1078,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         vinculoLugar = ""
         datosPersonasVinculadas.clear()
         tipoVehiculo = ""
+        idTipoVehiculoSeleccionado = null
         dominio = ""
         marca = ""
         modelo = ""
@@ -650,10 +1091,14 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         alcoSerie = ""
         alcoAprobacion = ""
         ftResultado = 0.0
-        seAdjuntaPlanillaMedica = false
+        seNegoControl = false
         retencionVehiculo = false
         retencionLicencia = false
         retencionAnimal = false
+        idDepositoSeleccionado = null
+        nombreDepositoSeleccionado = null
+        peritoVerificador = null
+        observacionesPericia = null
         tipoVehiculoIdSelected = 0
         inventarioDinamico.clear()
         inventarioSecuestro.clear()
@@ -682,8 +1127,6 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         Testigo2IdCalle = null
         seNiegaAFirmar = false
         observaciones = ""
-        // Para limpiar un LiveData de tipo MutableList:
-        _listaFotos.value = mutableListOf()
-        //fotosRutas.clear()
+        _listaFotos.value = emptyList()
     }
 }

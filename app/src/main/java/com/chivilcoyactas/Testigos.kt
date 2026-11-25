@@ -688,7 +688,11 @@ class TestigosFragment : Fragment() {
             actaViewModel.Testigo2Localidad = binding.autoCompleteTestigo2Localidad.text.toString()
             actaViewModel.Testigo2Cp = binding.etTestigo2Cp.text.toString()
 
-            findNavController().navigate(R.id.action_testigos_to_fotos)
+            // 🚀 PERSISTENCIA TEMPRANA: Guardar borrador antes de navegar
+            lifecycleScope.launch {
+                actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+                findNavController().navigate(R.id.action_testigos_to_fotos)
+            }
         }
     }
 

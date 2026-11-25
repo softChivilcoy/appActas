@@ -82,7 +82,7 @@ class FotosFragment : Fragment() {
         binding.etObservaciones.setText(actaViewModel.observaciones)
 
         // Observar la lista de fotos del ViewModel
-        actaViewModel.listaFotos.observe(viewLifecycleOwner) { fotos ->
+        actaViewModel.listaFotos.observe(viewLifecycleOwner) { fotos: List<FotoItem> ->
             dibujarFotos(fotos)
         }
 
@@ -141,7 +141,11 @@ class FotosFragment : Fragment() {
 
         binding.btnFinalizarActa.setOnClickListener {
             actaViewModel.observaciones = binding.etObservaciones.text.toString()
-            findNavController().navigate(R.id.action_fotos_to_firma)
+            // 🚀 PERSISTENCIA TEMPRANA: Guardar borrador antes de navegar a la firma
+            lifecycleScope.launch {
+                actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+                findNavController().navigate(R.id.action_fotos_to_firma)
+            }
         }
 
         binding.gridFotos.setOnTouchListener { _, _ ->
@@ -199,19 +203,19 @@ class FotosFragment : Fragment() {
 
     // --- INTERFAZ & GRILLA DE FOTOS ---
 
-    private fun dibujarFotos(fotos: List<Bitmap>) {
+    private fun dibujarFotos(fotos: List<FotoItem>) {
         binding.gridFotos.removeAllViews()
 
         binding.tvContadorFotos.text = "Fotos adjuntas (${fotos.size}):"
         binding.tvSinFotos.visibility = if (fotos.isEmpty()) View.VISIBLE else View.GONE
 
-        fotos.forEachIndexed { index, bitmap ->
-            val card = crearFrameFoto(bitmap, index)
+        fotos.forEachIndexed { index, item ->
+            val card = crearFrameFoto(item, index)
             binding.gridFotos.addView(card)
         }
     }
 
-    private fun crearFrameFoto(bitmap: Bitmap, index: Int): com.google.android.material.card.MaterialCardView {
+    private fun crearFrameFoto(item: FotoItem, index: Int): com.google.android.material.card.MaterialCardView {
         val density = resources.displayMetrics.density
         val marginPx = (4 * density).toInt()
         val btnSizePx = (32 * density).toInt()
@@ -243,7 +247,12 @@ class FotosFragment : Fragment() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setImageBitmap(bitmap)
+            setImageBitmap(item.bitmap)
+            
+            // Si es una foto remota que se está descargando (o esperando), mostrar semi-transparente
+            if (item.rutaLocal == null && item.urlRemota != null) {
+                alpha = 0.5f
+            }
         }
 
         // 3. Botón flotante para eliminar

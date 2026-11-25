@@ -178,6 +178,11 @@ class InfractorFragment : Fragment() {
 
             guardarDatosEnCaja()
 
+            // Persistencia automática de borrador al avanzar
+            lifecycleScope.launch {
+                actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+            }
+
             if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
                 (activity as? MainActivity)?.actualizarProgreso(4)
                 findNavController().navigate(R.id.action_infractor_to_faltas_inspeccion)
@@ -225,7 +230,31 @@ class InfractorFragment : Fragment() {
 
         binding.etObservaciones.setText(actaViewModel.motivoDatos)
 
-        // Migración de datos para modo TRANSITO (si existen en campos individuales pero no en el mapa dinámico)
+        // 🚀 MIGRACIÓN PARA MODO TRÁNSITO
+        if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO &&
+            actaViewModel.datosPersonasVinculadas.isEmpty() &&
+            actaViewModel.ApellidoNombreInfractor.isNotBlank()
+        ) {
+            val persona = PersonaVinculada(
+                nombre = actaViewModel.ApellidoNombreInfractor,
+                dni = actaViewModel.dniInfractor,
+                tieneLicencia = actaViewModel.tieneLicencia,
+                nroLicencia = actaViewModel.nroLicencia,
+                calle = actaViewModel.calleInfractor,
+                altura = actaViewModel.alturaInfractor,
+                provincia = actaViewModel.provinciaInfractor,
+                localidad = actaViewModel.localidadInfractor,
+                cp = actaViewModel.cpInfractor,
+                idProvincia = actaViewModel.idProvinciaInfractor,
+                idLocalidad = actaViewModel.idLocalidadInfractor,
+                tipoVinculo = "INFRACTOR"
+            )
+
+            actaViewModel.datosPersonasVinculadas["INFRACTOR"] = persona
+            if (!actaViewModel.vinculoLugar.contains("INFRACTOR", ignoreCase = true)) {
+                actaViewModel.vinculoLugar = if (actaViewModel.vinculoLugar.isEmpty()) "INFRACTOR" else "${actaViewModel.vinculoLugar}, INFRACTOR"
+            }
+        }
     }
 
     private fun renderizarVinculosChips(roles: List<TipoRolInvolucradoEntity>) {

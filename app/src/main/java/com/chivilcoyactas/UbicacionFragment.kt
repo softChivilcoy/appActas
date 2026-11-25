@@ -377,6 +377,12 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
         binding.btnSiguienteUbicacion.setOnClickListener {
             if (validarCamposUbicacion()) {
                 guardarDatosUbicacion()
+                
+                // Persistencia automática de borrador al avanzar
+                lifecycleScope.launch {
+                    actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+                }
+
                 if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
                     findNavController().navigate(R.id.action_ubicacion_to_procedimiento)
                 } else {
@@ -501,7 +507,12 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
 
     private fun recuperarDatosUbicacion() {
         binding.acCalle.setText(actaViewModel.calle)
-        //binding.etAlturaUbicacion.setText(actaViewModel.altura)
+        
+        val alturaTexto = when (val alt = actaViewModel.altura) {
+            null, 0 -> ""
+            else -> alt.toString()
+        }
+        binding.etAlturaUbicacion.setText(alturaTexto)
 
         val esOperativo = actaViewModel.esOperativo
         binding.swOperativo.isChecked = esOperativo

@@ -113,7 +113,7 @@ class SincronizacionWorker(
             )
 
             if (response.isSuccessful && response.body()?.success == true) {
-                val serverId = response.body()?.idServer
+                val serverId = response.body()?.realId
                 Log.d("WORKER_SINCRO", "✅ Acta #$actaIdLocal enviada con éxito a Laravel. Server ID: $serverId")
 
                 if (actaCompletaDb.cabecera.estadoEnvio == "BORRADOR") {
@@ -130,15 +130,49 @@ class SincronizacionWorker(
                 // 🔒 Token vencido / Sesión inválida: No borramos nada de Room y abortamos el reintento
                 Log.e("WORKER_SINCRO", "🔒 HTTP 401 Unauthorized. Token vencido o sesión cerrada.")
                 return@withContext Result.failure()
-            } else if (response.code() == 500) {
+            } else if (response.code() == 500 || response.code() == 400 || response.code() == 422) {
                 val errorBody = response.errorBody()?.string() ?: ""
-                if (errorBody.contains("23505") || errorBody.contains("Unique violation")) {
-                    Log.e("WORKER_SINCRO", "⚠️ Error 500: Acta duplicada en servidor (SQLSTATE[23505]).")
-                    Log.d("WORKER_SINCRO", "Eliminando acta local #$actaIdLocal para evitar bucle de reintentos.")
-                    db.actaDao().eliminarActaLocalCompleta(actaIdLocal)
-                    return@withContext Result.success() // Marcamos como éxito para que WorkManager no reintente
+
+                // 🚀 1. Parsear el JSON de error
+                val responseObj = try {
+                    Gson().fromJson(errorBody, SincronizacionResponse::class.java)
+                } catch (e: Exception) { null }
+
+                var serverIdConflict = responseObj?.realId
+
+                // 🕵️‍♂️ 2. Si el backend mandó idServer: null pero el error SQL trae el ID (ej: "... where \"id\" = 269")
+                // Buscamos específicamente el ID en la condición WHERE al final del mensaje de error
+                if (serverIdConflict == null && responseObj?.message != null) {
+                    // Esta regex busca el 'id' que está después del 'where', manejando las comillas escapadas de Postgres
+                    val regexWhere = """where\s+.*?\b["\\]*id["\\]*\s*=\s*(\d+)""".toRegex(RegexOption.IGNORE_CASE)
+                    val matchWhere = regexWhere.find(responseObj.message)
+                    serverIdConflict = matchWhere?.groupValues?.get(1)?.toLongOrNull()
+
+                    // Fallback: Si no hay 'where', buscamos el ÚLTIMO 'id=' que aparezca (el del final de la query)
+                    if (serverIdConflict == null) {
+                        val regexLast = """\bid\b["\\\s]*=\s*(\d+)""".toRegex(RegexOption.IGNORE_CASE)
+                        serverIdConflict = regexLast.findAll(responseObj.message).lastOrNull()?.groupValues?.get(1)?.toLongOrNull()
+                    }
                 }
-                Log.e("WORKER_SINCRO", "❌ Error 500 en servidor para acta #$actaIdLocal: $errorBody")
+
+                if (errorBody.contains("23505") || errorBody.contains("Unique violation") || errorBody.contains("already exists") || serverIdConflict != null) {
+                    Log.e("WORKER_SINCRO", "⚠️ Conflicto detectado. Recuperando ID del backend: $serverIdConflict")
+
+                    if (serverIdConflict != null) {
+                        // 🚀 CAMBIO CLAVE: No borramos el acta. Actualizamos el idServer y reintentamos.
+                        // Esto permite que el siguiente intento sea un UPDATE y se completen los datos (secuestro, etc.)
+                        db.actaDao().actualizarEstadoEnvio(actaIdLocal, actaCompletaDb.cabecera.estadoEnvio, serverIdConflict)
+                        Log.d("WORKER_SINCRO", "✅ Vínculo restaurado con ID $serverIdConflict. Reintentando como UPDATE...")
+                        
+                        return@withContext Result.retry() 
+                    } else {
+                        // Si no hay ID de ninguna forma, borramos para evitar bucles de red infinitos
+                        db.actaDao().eliminarActaLocalCompleta(actaIdLocal)
+                        Log.w("WORKER_SINCRO", "🗑️ Acta local eliminada por duplicidad no recuperable.")
+                        return@withContext Result.success()
+                    }
+                }
+                Log.e("WORKER_SINCRO", "❌ Error ${response.code()} en servidor: $errorBody")
                 return@withContext Result.retry()
             } else {
                 Log.e("WORKER_SINCRO", "❌ Servidor rechazó el acta #$actaIdLocal. HTTP Status: ${response.code()}")

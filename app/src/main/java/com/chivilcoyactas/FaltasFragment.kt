@@ -357,6 +357,11 @@ class FaltasFragment : Fragment() {
                 }
                 actaViewModel.ftObservaciones = binding.ftObservaciones.text.toString()
 
+                // Persistencia automática de borrador al avanzar
+                lifecycleScope.launch {
+                    actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+                }
+
                 if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
                     findNavController().navigate(R.id.action_faltas_to_testigos)
                 } else {

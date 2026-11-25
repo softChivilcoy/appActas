@@ -69,6 +69,15 @@
                 </LinearLayout>
 
                 <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/checkSeNegoControlFirma"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="¿Se Negó al Control de Alcoholemia?"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.checkbox.MaterialCheckBox
                     android:id="@+id/checkSeNiegaAFirmar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

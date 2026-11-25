@@ -40,8 +40,10 @@ import com.chivilcoyactas.TipoRolInvolucradoEntity
         TipoVehiculoCheckEntity::class,
         TipoRolInvolucradoEntity::class,
         PaisEntity::class,
+        DepositoEntity::class,
+        InspectorEntity::class,
     ],
-    version = 27,
+    version = 29,
     exportSchema = false // Recomendado para proyectos simples
 )
 

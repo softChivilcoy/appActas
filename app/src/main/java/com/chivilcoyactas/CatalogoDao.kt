@@ -55,6 +55,12 @@ interface CatalogoDao {
     @Query("DELETE FROM tipo_roles_involucrado")
     suspend fun vaciarTipoRolesInvolucrado()
 
+    @Query("DELETE FROM depositos")
+    suspend fun vaciarDepositos()
+
+    @Query("DELETE FROM inspectores")
+    suspend fun eliminarInspectores()
+
     // --- 2. MÉTODOS DE INSERCIÓN MASIVA ---
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -102,6 +108,12 @@ interface CatalogoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertarTipoRolesInvolucrado(lista: List<TipoRolInvolucradoEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarDepositos(lista: List<DepositoEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarInspectores(inspectores: List<InspectorEntity>)
+
     // --- 3. TRANSACCIÓN MAESTRA QUE VA A LLAMAR EL WORKER ---
     @Transaction
     suspend fun actualizarCatalogoCompleto(
@@ -119,8 +131,9 @@ interface CatalogoDao {
         categorias: List<CategoriaEntity>,
         checkvehicular: List<CheckVehicularEntity>,
         tipovehicularcheck: List<TipoVehiculoCheckEntity>,
-        tipoRoles: List<TipoRolInvolucradoEntity>
-
+        tipoRoles: List<TipoRolInvolucradoEntity>,
+        depositos: List<DepositoEntity>,
+        inspectores: List<InspectorEntity>
     ) {
         // Vaciamos todo primero
         vaciarAlcoholimetros()
@@ -138,8 +151,10 @@ interface CatalogoDao {
         vaciarCheckVehicular()
         vaciarTipoVehicularCheck()
         vaciarTipoRolesInvolucrado()
+        vaciarDepositos()
+        eliminarInspectores()
 
-        // Insertamos el catálogo nuevo que bajó de Laravel
+        // Insertamos el catálogo nuevo
         insertarAlcoholimetros(alcoholimetros)
         insertarFaltas(faltas)
         insertarVehiculos(vehiculos)
@@ -155,6 +170,8 @@ interface CatalogoDao {
         insertarCheckVehicular(checkvehicular)
         insertarTipoVehicularCheck(tipovehicularcheck)
         insertarTipoRolesInvolucrado(tipoRoles)
+        insertarDepositos(depositos)
+        insertarInspectores(inspectores)
     }
 
     // --- 4. CONSULTAS DE LECTURA PARA LA UI ---
@@ -224,6 +241,12 @@ interface CatalogoDao {
 
     @Query("SELECT * FROM tipo_roles_involucrado")
     suspend fun obtenerTodosLosRolesInvolucrado(): List<TipoRolInvolucradoEntity>
+
+    @Query("SELECT * FROM depositos ORDER BY nombre ASC")
+    suspend fun obtenerDepositos(): List<DepositoEntity>
+
+    @Query("SELECT * FROM inspectores WHERE reparticionId = :reparticionId ORDER BY nombreCompleto ASC")
+    suspend fun obtenerInspectoresPorReparticion(reparticionId: Int): List<InspectorEntity>
 
     // --- 5. EJIDO URBANO (POLÍGONO) ---
 

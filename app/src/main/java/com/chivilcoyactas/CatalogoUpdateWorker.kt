@@ -27,6 +27,15 @@ class CatalogoUpdateWorker(
                 val db = AppDatabase.getDatabase(applicationContext)
 
                 // 3. Mapeamos los DTOs de red a las Entities de Room
+                val listaInspectores = catalogos.inspectores?.map {
+                    InspectorEntity(
+                        id = it.id,
+                        legajo = it.legajo ?: "",
+                        nombreCompleto = "${it.apellido}, ${it.nombre}",
+                        reparticionId = it.reparticionId
+                    )
+                } ?: emptyList()
+
                 val listaAlcoholimetros = catalogos.alcoholimetros.map {
                     AlcoholimetrosEntity(id = it.id, marca = it.marca, modelo = it.modelo, nroSerie = it.nroSerie, codHomologacion = it.codHomologacion)
                 }
@@ -103,6 +112,10 @@ class CatalogoUpdateWorker(
                     )
                 } ?: emptyList()
 
+                val listaDepositos = catalogos.depositos?.map {
+                    DepositoEntity(id = it.id, nombre = it.nombre)
+                } ?: emptyList()
+
                 // 4. Mandamos todo a Room bajo una transacción segura
                 db.catalogoDao().actualizarCatalogoCompleto(
                     alcoholimetros = listaAlcoholimetros,
@@ -119,7 +132,9 @@ class CatalogoUpdateWorker(
                     categorias = listaCategorias,
                     checkvehicular = listaCheckVehicular,
                     tipovehicularcheck = listaTipoVehiculoCheck,
-                    tipoRoles = listaTipoRoles
+                    tipoRoles = listaTipoRoles,
+                    depositos = listaDepositos,
+                    inspectores = listaInspectores
                 )
 
                 // 🚀 5. PROCESAMIENTO INTELIGENTE DEL EJIDO URBANO

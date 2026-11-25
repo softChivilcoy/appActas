@@ -28,5 +28,42 @@ data class ActaCompleta(
         parentColumn = "idLocal",
         entityColumn = "actaId"
     )
-    val multimedia: List<ActaMediaEntity>
+    val multimedia: List<ActaMediaEntity>,
+
+    @Relation(
+        parentColumn = "idLocal",
+        entityColumn = "actaId"
+    )
+    val medidasPreventivas: ActaMedidaPreventivaEntity?,
+
+    @Relation(
+        parentColumn = "idLocal",
+        entityColumn = "actaId"
+    )
+    val procedimiento: ActaProcedimientoEntity?,
+
+    @Relation(
+        parentColumn = "idLocal",
+        entityColumn = "actaId"
+    )
+    val comercio: ActaComercioEntity?,
+
+    @Relation(
+        parentColumn = "idLocal",
+        entityColumn = "actaId"
+    )
+    val catastro: ActaCatastroEntity?,
+
+    @Relation(
+        parentColumn = "idLocal",
+        entityColumn = "actaId"
+    )
+    val alcoholemia: ActaAlcoholemiaEntity?,
+
+    @Relation(
+        parentColumn = "idLocal",
+        entityColumn = "actaId"
+    )
+    val testigos: List<ActaTestigoEntity>
+
 )

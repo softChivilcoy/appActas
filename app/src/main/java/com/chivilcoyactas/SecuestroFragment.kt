@@ -65,9 +65,6 @@ class SecuestroFragment : Fragment() {
 
         binding.tvTituloSecuestro.text = "📋 ACTA DE SECUESTRO: INVENTARIO"
 
-        // Restablecer campos estáticos
-
-
         // Toggle para la sección de Interior (si aplica)
         binding.checkIncluirInterior.setOnCheckedChangeListener { _, isChecked ->
             binding.cardInterior.visibility = if (isChecked) View.VISIBLE else View.GONE
@@ -78,7 +75,11 @@ class SecuestroFragment : Fragment() {
 
         binding.btnSiguienteSecuestro.setOnClickListener {
             guardarInventarioDinamico()
-            findNavController().navigate(R.id.action_secuestro_to_testigos)
+            // 🚀 PERSISTENCIA TEMPRANA: Guardar borrador antes de navegar
+            lifecycleScope.launch {
+                actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+                findNavController().navigate(R.id.action_secuestro_to_testigos)
+            }
         }
 
         binding.btnVolverSecuestro.setOnClickListener {
@@ -171,103 +172,6 @@ class SecuestroFragment : Fragment() {
 
         return when (item.tipoDato.uppercase()) {
 
-            "LISTA", "OPCIONES" -> {
-                val itemLayout = LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        setMargins(0, 8, 0, 16)
-                    }
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                }
-
-                val tvTitulo = TextView(requireContext()).apply {
-                    text = item.etiquetaVisible
-                    textSize = 14f
-                    setTypeface(null, Typeface.BOLD)
-                    // Obtenemos el color onSurface del tema actual
-                    val typedValue = android.util.TypedValue()
-                    context.theme.resolveAttribute(com.google.android.material.R.attr.colorOnSurface, typedValue, true)
-                    setTextColor(typedValue.data)
-                    setPadding(0, 4, 0, 8)
-                }
-                itemLayout.addView(tvTitulo)
-
-                val radioGroup = RadioGroup(requireContext()).apply {
-                    orientation = RadioGroup.HORIZONTAL
-                    weightSum = 3f
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                }
-
-                // Limpieza de cadena de opciones enviada por la BD
-                val opcionesLimpia = item.opcionesLista
-                    ?.replace("[", "")
-                    ?.replace("]", "")
-                    ?.replace("\"", "")
-                    ?.trim()
-
-                val opciones = if (!opcionesLimpia.isNullOrEmpty()) {
-                    opcionesLimpia.split(",").map { it.trim() }
-                } else {
-                    listOf("Bueno", "Malo", "Sin datos")
-                }
-
-                opciones.forEachIndexed { index, opcion ->
-                    val radioButton = RadioButton(requireContext()).apply {
-                        id = View.generateViewId()
-                        text = opcion
-                        textSize = 13f
-                        gravity = Gravity.CENTER_VERTICAL
-                        layoutParams = RadioGroup.LayoutParams(
-                            0,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            1f
-                        )
-
-                        // Mantenimiento de estado previo
-                        if (valorPrevio != null) {
-                            if (valorPrevio.equals(opcion, ignoreCase = true)) {
-                                isChecked = true
-                            }
-                        } else if (index == 0) { // Por defecto el primero (ej: Bueno)
-                            isChecked = true
-                        }
-
-                        // Feedback visual inicial
-                        if (isChecked) {
-                            actualizarEstiloItem(itemLayout, text.toString())
-                        }
-
-                        setOnClickListener {
-                            actualizarEstiloItem(itemLayout, text.toString())
-                            ejecutarAutoScroll(itemLayout)
-                        }
-                    }
-                    radioGroup.addView(radioButton)
-                }
-
-                itemLayout.addView(radioGroup)
-
-                // Separador tenue
-                val divider = View(requireContext()).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        1
-                    ).apply { setMargins(0, 8, 0, 0) }
-                    setBackgroundColor(ContextCompat.getColor(context, android.R.color.darker_gray))
-                    alpha = 0.3f
-                }
-                itemLayout.addView(divider)
-
-                itemLayout
-            }
-
             "BOOLEAN" -> {
                 SwitchMaterial(requireContext()).apply {
                     text = item.etiquetaVisible
@@ -337,7 +241,12 @@ class SecuestroFragment : Fragment() {
                 itemLayout
             }
 
-            else -> { // TEXT LIBRE
+            else -> { // LISTA, TEXT, OPCIONES: POSEE | OBS | ESTADO
+                val partes = valorPrevio?.split("|")
+                val poseePrevio = partes?.getOrNull(0)
+                val estadoPrevio = partes?.getOrNull(1)
+                val obsPrevia = partes?.getOrNull(2) ?: ""
+
                 val itemLayout = LinearLayout(requireContext()).apply {
                     orientation = LinearLayout.VERTICAL
                     layoutParams = LinearLayout.LayoutParams(
@@ -347,46 +256,135 @@ class SecuestroFragment : Fragment() {
                 }
 
                 val tvTitulo = TextView(requireContext()).apply {
-                    text = item.etiquetaVisible
-                    textSize = 14f
+                    text = item.etiquetaVisible.uppercase()
+                    textSize = 13f
                     setTypeface(null, Typeface.BOLD)
                     val typedValue = android.util.TypedValue()
                     context.theme.resolveAttribute(com.google.android.material.R.attr.colorOnSurface, typedValue, true)
                     setTextColor(typedValue.data)
-                    setPadding(0, 4, 0, 4)
                 }
                 itemLayout.addView(tvTitulo)
 
-                val etInput = EditText(requireContext()).apply {
-                    hint = "Escriba aquí..."
-                    textSize = 14f
-                    setText(valorPrevio ?: "")
+                val rowControles = LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     )
-                    setSelectAllOnFocus(true)
-                    isSingleLine = true
-                    imeOptions = EditorInfo.IME_ACTION_DONE
+                }
 
-                    setOnFocusChangeListener { v, hasFocus ->
-                        if (hasFocus) {
-                            ejecutarAutoScroll(v)
-                            v.setBackgroundResource(R.drawable.bg_edittext_focused)
-                        } else {
-                            v.setBackgroundResource(0)
+                // --- OBSERVACION ---
+                val etObs = EditText(requireContext()).apply {
+                    hint = "..."
+                    setText(obsPrevia.uppercase())
+                    textSize = 12f
+                    // Forzar mayúsculas
+                    filters = arrayOf(android.text.InputFilter.AllCaps())
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                    
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        setMargins(8, 0, 8, 0)
+                    }
+                    tag = "etObs"
+                    setOnFocusChangeListener { v, hasFocus -> if (hasFocus) ejecutarAutoScroll(v) }
+                }
+
+                // --- ESTADO (B/M) ---
+                val rgEstado = RadioGroup(requireContext()).apply {
+                    orientation = RadioGroup.HORIZONTAL
+                    val rbB = RadioButton(requireContext()).apply { text = "B"; textSize = 11f; id = View.generateViewId() }
+                    val rbM = RadioButton(requireContext()).apply { text = "M"; textSize = 11f; id = View.generateViewId() }
+                    addView(rbB); addView(rbM)
+                    
+                    // Inicialmente limpios si no hay valor previo
+                    if (estadoPrevio == "M") rbM.isChecked = true 
+                    else if (estadoPrevio == "B") rbB.isChecked = true
+                    
+                    tag = "rgEstado"
+                    setOnCheckedChangeListener { _, checkedId ->
+                        val rb = findViewById<RadioButton>(checkedId) ?: return@setOnCheckedChangeListener
+                        val estadoTxt = rb.text.toString()
+                        actualizarEstiloItem(itemLayout, estadoTxt)
+                        
+                        val currentObs = etObs.text.toString().trim()
+                        // Solo removemos si está al principio (case-insensitive)
+                        val cleanObs = currentObs
+                            .replaceFirst(Regex("(?i)^BUENO\\.\\s*"), "")
+                            .replaceFirst(Regex("(?i)^MALO\\.\\s*"), "")
+                            .trim()
+
+                        if (estadoTxt == "M") {
+                            etObs.setText("MALO. $cleanObs".uppercase())
+                        } else if (estadoTxt == "B") {
+                            etObs.setText("BUENO. $cleanObs".uppercase())
                         }
                     }
+                }
 
-                    setOnEditorActionListener { _, actionId, _ ->
-                        if (actionId == EditorInfo.IME_ACTION_DONE) {
-                            (activity as? MainActivity)?.hideKeyboard()
-                            clearFocus()
-                            true
-                        } else false
+                // --- POSEE (SI/NO) ---
+                val rgPosee = RadioGroup(requireContext()).apply {
+                    orientation = RadioGroup.HORIZONTAL
+                    val rbSi = RadioButton(requireContext()).apply { text = "SI"; textSize = 11f; id = View.generateViewId() }
+                    val rbNo = RadioButton(requireContext()).apply { text = "NO"; textSize = 11f; id = View.generateViewId() }
+                    addView(rbSi); addView(rbNo)
+                    
+                    // Inicialmente limpios si no hay valor previo
+                    if (poseePrevio == "S") rbSi.isChecked = true 
+                    else if (poseePrevio == "N") rbNo.isChecked = true
+                    
+                    tag = "rgPosee"
+                    setOnCheckedChangeListener { _, checkedId ->
+                        val rb = findViewById<RadioButton>(checkedId)
+                        val posee = rb?.text?.toString() == "SI"
+                        
+                        etObs.isEnabled = posee
+                        for (i in 0 until rgEstado.childCount) {
+                            rgEstado.getChildAt(i).isEnabled = posee
+                        }
+                        
+                        if (!posee) {
+                            // Si marca NO, reseteamos todo lo demás
+                            rgEstado.setOnCheckedChangeListener(null) // Evitar disparar el prefijado al limpiar
+                            rgEstado.clearCheck()
+                            etObs.setText("")
+                            actualizarEstiloItem(itemLayout, "")
+                            // Reasignar el listener después de limpiar
+                            rgEstado.setOnCheckedChangeListener { _, cid ->
+                                val selectedRb = rgEstado.findViewById<RadioButton>(cid) ?: return@setOnCheckedChangeListener
+                                val est = selectedRb.text.toString()
+                                actualizarEstiloItem(itemLayout, est)
+                                val curObs = etObs.text.toString().trim()
+                                val clObs = curObs.replaceFirst(Regex("(?i)^BUENO\\.\\s*"), "").replaceFirst(Regex("(?i)^MALO\\.\\s*"), "").trim()
+                                if (est == "M") etObs.setText("MALO. $clObs".uppercase())
+                                else if (est == "B") etObs.setText("BUENO. $clObs".uppercase())
+                            }
+                        }
                     }
                 }
-                itemLayout.addView(etInput)
+
+                // Aplicar estado inicial de habilitación
+                val inicialPosee = poseePrevio == "S"
+                etObs.isEnabled = inicialPosee
+                for (i in 0 until rgEstado.childCount) {
+                    rgEstado.getChildAt(i).isEnabled = inicialPosee
+                }
+
+                if (estadoPrevio == "M") actualizarEstiloItem(itemLayout, "M")
+                else if (estadoPrevio == "B") actualizarEstiloItem(itemLayout, "B")
+
+                rowControles.addView(rgPosee)
+                rowControles.addView(etObs)
+                rowControles.addView(rgEstado)
+                itemLayout.addView(rowControles)
+
+                val divider = View(requireContext()).apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { setMargins(0, 8, 0, 0) }
+                    setBackgroundColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                    alpha = 0.3f
+                }
+                itemLayout.addView(divider)
+
                 itemLayout
             }
         }
@@ -430,17 +428,28 @@ class SecuestroFragment : Fragment() {
         mapaViewsCampos.forEach { (codigoClave, view) ->
             val valor: String = when (view) {
                 is LinearLayout -> {
-                    val radioGroup = view.children.filterIsInstance<RadioGroup>().firstOrNull()
-                    val editText = view.children.filterIsInstance<EditText>().firstOrNull()
+                    val rgPosee = view.findViewWithTag<RadioGroup>("rgPosee")
+                    val rgEstado = view.findViewWithTag<RadioGroup>("rgEstado")
+                    val etObs = view.findViewWithTag<EditText>("etObs")
 
-                    if (radioGroup != null) {
-                        val selectedId = radioGroup.checkedRadioButtonId
-                        if (selectedId != -1) {
-                            radioGroup.findViewById<RadioButton>(selectedId)?.text?.toString() ?: ""
+                    if (rgPosee != null && rgEstado != null && etObs != null) {
+                        val posee = if (rgPosee.checkedRadioButtonId != -1) {
+                            val rb = rgPosee.findViewById<RadioButton>(rgPosee.checkedRadioButtonId)
+                            if (rb?.text == "SI") "S" else "N"
+                        } else "N"
+
+                        val estado = if (rgEstado.checkedRadioButtonId != -1) {
+                            val rb = rgEstado.findViewById<RadioButton>(rgEstado.checkedRadioButtonId)
+                            rb?.text?.toString() ?: ""
                         } else ""
-                    } else if (editText != null) {
-                        editText.text.toString().trim()
-                    } else ""
+
+                        val obs = etObs.text.toString().trim().uppercase()
+                        "$posee|$estado|$obs"
+                    } else {
+                        // Fallback para INTEGER/NUMBER o layouts de una sola vista
+                        val editText = view.children.filterIsInstance<EditText>().firstOrNull()
+                        editText?.text?.toString()?.trim() ?: ""
+                    }
                 }
                 is SwitchMaterial -> if (view.isChecked) "S" else "N"
                 is EditText -> view.text.toString().trim()

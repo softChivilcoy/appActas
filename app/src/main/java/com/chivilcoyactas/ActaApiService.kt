@@ -1,5 +1,7 @@
 package com.chivilcoyactas.net
 
+import retrofit2.http.Query
+import com.google.gson.annotations.SerializedName
 import com.chivilcoyactas.CatalogosMaestrosResponse
 import com.chivilcoyactas.LoginRequest
 import com.chivilcoyactas.LoginResponse
@@ -16,7 +18,6 @@ interface ActaApiService {
     @POST("api/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
-    // 🚀 CAMBIO A MULTIPART: Incluye fotos y partes opcionales para firmas
     @Multipart
     @POST("api/actas")
     suspend fun enviarActaMultipart(
@@ -29,14 +30,22 @@ interface ActaApiService {
     @GET("api/catalogos")
     suspend fun obtenerCatalogosMaestros(): Response<CatalogosMaestrosResponse>
 
-    // 🚀 Descarga de archivos (Fotos y Firmas) para Lazy Loading
+    @GET("api/pendientes")
+    suspend fun obtenerActasPendientes(
+        @Query("idInspector") idInspector: Int,
+        @Query("idReparticion") idReparticion: Int,
+        @Query("tipoFormulario") tipoFormulario: String
+    ): Response<List<com.chivilcoyactas.ActaBorradorDto>>
+
     @GET
     suspend fun descargarArchivo(@retrofit2.http.Url url: String): okhttp3.ResponseBody
 }
 
-// 📦 Clase para recibir la respuesta de Laravel
 data class SincronizacionResponse(
-    val success: Boolean,
-    val message: String,
-    val idServer: Long? // El ID definitivo que generó el servidor web
-)
+    @SerializedName("success") val success: Boolean,
+    @SerializedName("message") val message: String,
+    @SerializedName("idServer") val idServer: Long? = null,
+    @SerializedName("id") val id: Long? = null
+) {
+    val realId: Long? get() = idServer ?: id
+}

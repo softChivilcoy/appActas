@@ -18,6 +18,7 @@ data class ActaEntity(
     val idHojaRuta: Int? = null,             // Solo para Inspección General
     val firmaInspectorBase64: String? = null,
     val firmaInspectorPath: String? = null, // 🚀 Ruta del archivo PNG de la firma
+    val firmaInspectorUrlRemota: String? = null, // 🚀 Para recuperación multi-dispositivo
 
 
     // 🚀 NUEVOS CAMPOS DE UBICACIÓN Y CONTEXTO MUNICIPAL

@@ -67,6 +67,18 @@
             app:destination="@id/step1_ubicacion"
             app:enterAnim="@anim/slide_in_right"
             app:exitAnim="@anim/slide_out_left" />
+
+        <action
+            android:id="@+id/action_hojaRuta_to_configAlco"
+            app:destination="@id/configuracionAlcoFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left" />
+
+        <action
+            android:id="@+id/action_hojaRuta_to_secuestro"
+            app:destination="@id/step6_secuestro"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left" />
     </fragment>
 
 

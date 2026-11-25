@@ -57,6 +57,7 @@ class ConfiguracionAlcoFragment : Fragment(R.layout.fragment_configuracion_alco)
                 binding.cardDatosEquipo.visibility = View.GONE
                 limpiarCampos()
             }
+            validarEstadoBoton()
         }
 
         // 2. Cargar el listado de alcoholímetros desde Room
@@ -67,8 +68,18 @@ class ConfiguracionAlcoFragment : Fragment(R.layout.fragment_configuracion_alco)
             if (position in listaEquipos.indices) {
                 val equipoSeleccionado = listaEquipos[position]
                 completarCamposEquipo(equipoSeleccionado)
+                validarEstadoBoton()
             }
         }
+
+        // 🔍 Watcher para habilitar botón dinámicamente
+        binding.etConfigMarca.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                validarEstadoBoton()
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
 
         // 4. Confirmar y guardar configuración de turno
         binding.btnGuardarConfig.setOnClickListener {
@@ -102,6 +113,23 @@ class ConfiguracionAlcoFragment : Fragment(R.layout.fragment_configuracion_alco)
         binding.scrollConfiguracion.setOnTouchListener { _, _ ->
             (activity as? MainActivity)?.hideKeyboard()
             false
+        }
+
+        validarEstadoBoton()
+    }
+
+    private fun validarEstadoBoton() {
+        if (binding.switchHabilitarAlco.isChecked) {
+            val marca = binding.etConfigMarca.text.toString().trim()
+            val serie = binding.etConfigSerie.text.toString().trim()
+            
+            // Habilitar solo si hay marca y serie (que se autocompleta al elegir equipo)
+            val esValido = marca.isNotEmpty() && serie.isNotEmpty()
+            binding.btnGuardarConfig.isEnabled = esValido
+            binding.btnGuardarConfig.alpha = if (esValido) 1.0f else 0.5f
+        } else {
+            binding.btnGuardarConfig.isEnabled = true
+            binding.btnGuardarConfig.alpha = 1.0f
         }
     }
 
@@ -165,6 +193,7 @@ class ConfiguracionAlcoFragment : Fragment(R.layout.fragment_configuracion_alco)
             binding.etConfigModelo.setText(modelo)
             binding.etConfigSerie.setText(serie)
             binding.etConfigAprobacion.setText(codHomologacion)
+            validarEstadoBoton()
         }
     }
 

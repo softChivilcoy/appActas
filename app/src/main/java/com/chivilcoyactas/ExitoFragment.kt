@@ -54,12 +54,14 @@ class ExitoFragment : Fragment() {
 
         // 3. Botón Nueva Acta
         binding.btnNuevaActa.setOnClickListener {
-            val tipoActual = actaViewModel.tipoFormulario // Preservamos el tipo antes del reset
+            val tipoActual = actaViewModel.tipoFormulario
+            val eraDerivacion = actaViewModel.modoSecuestroDerivado // 🚀 Detectamos si veníamos de Hoja de Ruta
+            
             actaViewModel.resetearActa()
-            actaViewModel.tipoFormulario = tipoActual // Lo restauramos para que el siguiente flujo sea coherente
+            actaViewModel.tipoFormulario = tipoActual 
 
-            if (tipoActual == TipoFormulario.INSPECCION) {
-                // --- FLUJO INSPECCIÓN ---
+            if (tipoActual == TipoFormulario.INSPECCION || eraDerivacion) {
+                // --- REGRESAR A HOJA DE RUTA ---
                 // Ocultamos la barra de progreso porque la Hoja de Ruta es un paso "0"
                 (activity as? MainActivity)?.findViewById<View>(R.id.progressBar)?.visibility = View.GONE
                 (activity as? MainActivity)?.findViewById<View>(R.id.tvProgreso)?.visibility = View.GONE

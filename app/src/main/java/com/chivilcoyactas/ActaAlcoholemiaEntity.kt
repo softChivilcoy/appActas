@@ -23,5 +23,6 @@ data class ActaAlcoholemiaEntity(
     val modeloAlcoholimetro: String,
     val nroSerieAlcoholimetro: String,
     val codAprobacionAlcoholimetro: String,
-    val alcoholimetroId: Int? = null
+    val alcoholimetroId: Int? = null,
+    val seNegoControl: Boolean = false
 )

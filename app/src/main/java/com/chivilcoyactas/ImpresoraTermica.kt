@@ -182,7 +182,30 @@ class ImpresoraTermica {
                     os.write("- $textoCorta\n".toByteArray())
                 }
             }
+
+            // 🚀 NUEVO: Detalle/Observaciones de la Falta
+            if (acta.ftObservaciones.isNotBlank()) {
+                os.write("\nOBSERVACIONES:\n".toByteArray())
+                os.write("${acta.ftObservaciones}\n".toByteArray())
+            }
             os.write("--------------------------------\n".toByteArray())
+
+            // 🚀 NUEVO: Datos de Medida Preventiva / Pericia
+            if (acta.tipoFormulario == TipoFormulario.TRANSITO && acta.retencionVehiculo) {
+                os.write(byteArrayOf(0x1B, 0x45, 0x01))
+                os.write("MEDIDA PREVENTIVA: RETENCION\n".toByteArray())
+                os.write(byteArrayOf(0x1B, 0x45, 0x00))
+                
+                if (acta.nombreDepositoSeleccionado != null) {
+                    os.write("DEPOSITO: ${acta.nombreDepositoSeleccionado}\n".toByteArray())
+                }
+                
+                if (!acta.observacionesPericia.isNullOrBlank()) {
+                    os.write("ESTADO VEHICULO:\n".toByteArray())
+                    os.write("${acta.observacionesPericia}\n".toByteArray())
+                }
+                os.write("--------------------------------\n".toByteArray())
+            }
 
             // --- TEXTO LEGAL ---
             os.write("Se notifica la infraccion a las\n".toByteArray())

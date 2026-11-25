@@ -112,21 +112,15 @@ class SeleccionReparticionFragment : Fragment() {
                     actaViewModel.listaTiposActaDisponibles = tiposActaDisponibles
                     actaViewModel.listaTiposBienesDisponibles = tiposBienesDisponibles
 
-                    // 3. Evaluar el tipo de formulario de la repartición y enrutar según el módulo
+                    // 3. Evaluar el tipo de formulario de la repartición y asignar al ViewModel
                     val moduloUI = opcion.formulario?.uppercase() ?: "TRANSITO"
                     val primerTipoActa = tiposActaDisponibles.first()
 
-                    if (moduloUI == "TRANSITO") {
-                        actaViewModel.tipoFormulario = TipoFormulario.TRANSITO
-                        actaViewModel.idTipoActaSeleccionada = primerTipoActa.id
+                    actaViewModel.tipoFormulario = if (moduloUI == "TRANSITO") TipoFormulario.TRANSITO else TipoFormulario.INSPECCION
+                    actaViewModel.idTipoActaSeleccionada = primerTipoActa.id
 
-                        findNavController().navigate(R.id.action_seleccion_to_configAlco)
-                    } else {
-                        actaViewModel.tipoFormulario = TipoFormulario.INSPECCION
-                        actaViewModel.idTipoActaSeleccionada = primerTipoActa.id
-
-                        findNavController().navigate(R.id.action_seleccion_to_hojaRuta)
-                    }
+                    // AMBOS van a la Hoja de Ruta ahora
+                    findNavController().navigate(R.id.action_seleccion_to_hojaRuta)
                 }
             }
 

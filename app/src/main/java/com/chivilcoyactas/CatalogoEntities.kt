@@ -108,3 +108,9 @@ data class TipoRolInvolucradoEntity(
     val codigo: String,
     val requiereLicencia: Boolean
 )
+
+@Entity(tableName = "depositos")
+data class DepositoEntity(
+    @PrimaryKey val id: Int,
+    val nombre: String
+)

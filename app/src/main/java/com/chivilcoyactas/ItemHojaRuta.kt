@@ -1,20 +1,29 @@
 package com.chivilcoyactas
 
+import com.google.gson.annotations.SerializedName
+
 enum class TipoOrigenItem {
-    ORDEN_SERVIDOR,
-    BORRADOR_LOCAL
+    LOCAL_BORRADOR,
+    REMOTO_BORRADOR,
+    ORDEN_SERVICIO
 }
 
 data class ItemHojaRuta(
     val id: Long,
-    val titulo: String,         // "ORDEN #1024" o "BORRADOR #12"
-    val nroActa: String? = null, // 🚀 AGREGADO: Número de acta real (ej: E-0001-00000001)
-    val calle: String,
-    val altura: String,
-    val motivo: String,
-    val infractorNombre: String,
-    val fecha: String,
-    val estadoTexto: String,    // "PENDIENTE", "BORRADOR"
-    val origen: TipoOrigenItem,
-    val actaEntity: ActaEntity? = null // Conserva la entidad de Room si es borrador
-)
+    val nroActa: String? = null,
+    val calle: String? = null,
+    val altura: String? = null,
+    val motivo: String? = null,
+    val infractorNombre: String? = null,
+    val fecha: String? = null,
+    val estadoTexto: String? = null,
+    val origen: TipoOrigenItem = TipoOrigenItem.REMOTO_BORRADOR,
+    val borrador: ActaBorradorDto? = null, // 🚀 Guardamos el DTO completo aquí
+    val actaEntity: ActaEntity? = null
+) {
+    fun getNombreAMostrar(): String {
+        if (!infractorNombre.isNullOrBlank()) return infractorNombre
+        val primerVinculado = borrador?.vinculados?.firstOrNull()?.nombre
+        return if (!primerVinculado.isNullOrBlank()) primerVinculado else "Sin identificar"
+    }
+}

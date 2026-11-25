@@ -431,16 +431,12 @@ class VehiculoFragment : Fragment() {
         actaViewModel.dominio = binding.etDominio.text.toString().trim().uppercase()
         actaViewModel.esPropietario = binding.checkEsPropietario.isChecked
 
-        // 3. Validación de consistencia para IDs
-        if (actaViewModel.marca.isEmpty()) {
-            actaViewModel.idMarcaSeleccionada = null
+        // 🚀 PERSISTENCIA TEMPRANA: Guardar borrador antes de navegar
+        lifecycleScope.launch {
+            actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+            // 4. Navegar al paso 5 (Alcoholemia)
+            findNavController().navigate(R.id.action_vehiculo_to_alcoholemia)
         }
-        if (actaViewModel.modelo.isEmpty()) {
-            actaViewModel.idModeloSeleccionado = null
-        }
-
-        // 4. Navegar al paso 5 (Alcoholemia)
-        findNavController().navigate(R.id.action_vehiculo_to_alcoholemia)
     }
 
     private fun configurarSelectorFormatoPatente() {

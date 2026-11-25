@@ -158,6 +158,12 @@ class ProcedimientoFragment : Fragment() {
             }
 
             guardarDatos()
+
+            // Persistencia automática de borrador al avanzar
+            lifecycleScope.launch {
+                actaViewModel.guardarActaLocal("BORRADOR_AUTO")
+            }
+
             findNavController().navigate(R.id.action_procedimiento_to_infractor)
         }
 

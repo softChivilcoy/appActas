@@ -11,7 +11,7 @@ import androidx.room.PrimaryKey
         entity = ActaEntity::class,
         parentColumns = ["idLocal"],
         childColumns = ["actaId"],
-        onDelete = ForeignKey.CASCADE // 🚨 Chau retenciones y observaciones asociadas
+        onDelete = ForeignKey.CASCADE
     )],
     indices = [Index("actaId")]
 )
@@ -22,5 +22,11 @@ data class ActaMedidaPreventivaEntity(
     val retencionVehiculo: Boolean = false,
     val retencionLicencia: Boolean = false,
     val retencionAnimal: Boolean = false,
-    val observacionesMedida: String? = null
+    val observacionesMedida: String? = null,
+    val idDeposito: Int? = null,
+    val nombreDeposito: String? = null,
+    val peritoVerificador: String? = null,
+    val idPeritoVerificador: Int? = null,
+    val observacionesPericia: String? = null,
+    val esSecuestroDerivado: Boolean = false
 )
