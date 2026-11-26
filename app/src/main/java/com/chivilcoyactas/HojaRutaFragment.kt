@@ -55,7 +55,7 @@ class HojaRutaFragment : Fragment() {
 
         adapter = HojaRutaAdapter(
             items = emptyList(),
-            onItemClick = { item -> descargarActaYContinuar(item, false) }
+            onItemClick = { item -> descargarActaYContinuar(item) }
         )
         binding.rvHojaRuta.layoutManager = LinearLayoutManager(requireContext())
         binding.rvHojaRuta.adapter = adapter
@@ -100,10 +100,10 @@ class HojaRutaFragment : Fragment() {
                 }
                 if (response.isSuccessful) {
                     val borradores = response.body() ?: emptyList()
-                    
+
                     // IMPORTANTE: Guardamos los borradores en la base de datos local
                     actaViewModel.procesarYGuardarBorradores(borradores)
-                    
+
                     // Mapeamos los borradores al modelo de la UI (ItemHojaRuta)
                     val items = borradores.map { borrador ->
                         ItemHojaRuta(
@@ -119,7 +119,7 @@ class HojaRutaFragment : Fragment() {
                             borrador = borrador
                         )
                     }
-                    
+
                     adapter.updateData(items)
                     binding.tvEmptyState.isVisible = items.isEmpty()
                 } else {
@@ -134,12 +134,12 @@ class HojaRutaFragment : Fragment() {
         }
     }
 
-    private fun descargarActaYContinuar(item: ItemHojaRuta, esDerivacion: Boolean) {
+    private fun descargarActaYContinuar(item: ItemHojaRuta) {
         binding.progressBar.visibility = View.VISIBLE
         lifecycleScope.launch {
             // Sincronizar (que básicamente es verificar si existe localmente)
             val success = actaViewModel.sincronizarActaRemota(item.id)
-            
+
             if (success) {
                 val db = AppDatabase.getDatabase(requireContext())
                 val actaCompleta = withContext(Dispatchers.IO) {
@@ -153,18 +153,18 @@ class HojaRutaFragment : Fragment() {
 
                 if (actaCompleta != null) {
                     val acta = actaCompleta.acta
-                    
+
                     // Poblar ViewModel con los datos básicos del acta
                     actaViewModel.currentActaId = acta.idLocal
                     actaViewModel.esNuevaActa = false // 🚀 CLAVE: No es un acta nueva, es una edición/borrador
-                    
+
                     // Lógica robusta para determinar el tipo de formulario
                     actaViewModel.tipoFormulario = if (actaCompleta.vehiculo != null || actaCompleta.medidasPreventivas?.esSecuestroDerivado == true) {
                         TipoFormulario.TRANSITO
                     } else {
                         TipoFormulario.INSPECCION
                     }
-                    
+
                     actaViewModel.serie = acta.serie
                     actaViewModel.puntoEmisionId = acta.puntoEmisionId
                     actaViewModel.anio = acta.anio
@@ -206,9 +206,28 @@ class HojaRutaFragment : Fragment() {
                                 firmaUrlRemota = inf.firmaUrlRemota
                             )
                             inf.vinculoLugar?.let { rol ->
+                                val esRolPrincipal = if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO) {
+                                    rol.equals("Conductor", ignoreCase = true)
+                                } else {
+                                    rol.equals("Infractor", ignoreCase = true) || actaViewModel.ApellidoNombreInfractor.isEmpty()
+                                }
+
+                                if (esRolPrincipal) {
+                                    actaViewModel.ApellidoNombreInfractor = inf.nombreCompleto
+                                    actaViewModel.dniInfractor = inf.dni
+                                    actaViewModel.calleInfractor = inf.calle
+                                    actaViewModel.alturaInfractor = inf.altura
+                                    actaViewModel.provinciaInfractor = inf.provincia
+                                    actaViewModel.localidadInfractor = inf.localidad
+                                    actaViewModel.cpInfractor = inf.cp
+                                    actaViewModel.nroLicencia = inf.nroLicencia ?: ""
+                                    actaViewModel.firmaInfractorPath = inf.firmaPath
+                                    actaViewModel.firmaInfractorUrlRemota = inf.firmaUrlRemota
+                                }
                                 actaViewModel.datosPersonasVinculadas[rol] = p
                                 rolesSeleccionados.add(rol)
                             }
+
                         } else {
                             // Mapeo de motivoDatos para Inspección si fuera necesario
                             if (inf.motivoNiega != null && actaViewModel.motivoDatos.isEmpty()) {
@@ -243,12 +262,12 @@ class HojaRutaFragment : Fragment() {
                             actaViewModel.catUF = cat.ctUf ?: ""
                             actaViewModel.catPartidaMunicipal = cat.partidaMunicipal ?: ""
                         }
-                        
 
 
 
 
-                        
+
+
                     } else {
                         // Modo TRANSITO
 
@@ -273,7 +292,7 @@ class HojaRutaFragment : Fragment() {
                             actaViewModel.alcoSerie = a.nroSerieAlcoholimetro
                             actaViewModel.alcoholimetroId = a.alcoholimetroId
                         }
-                        
+
                         // Restaurar Medidas Preventivas
                         actaCompleta.medidasPreventivas?.let { m ->
                             actaViewModel.retencionVehiculo = m.retencionVehiculo
@@ -300,14 +319,14 @@ class HojaRutaFragment : Fragment() {
                         if (!m.rutaArchivo.isNullOrEmpty()) {
                             val file = java.io.File(m.rutaArchivo)
                             if (file.exists()) {
-                                BitmapFactory.decodeFile(file.absolutePath)?.let { 
-                                    fotosRecuperadas.add(FotoItem(it, m.rutaArchivo, m.urlRemota)) 
+                                BitmapFactory.decodeFile(file.absolutePath)?.let {
+                                    fotosRecuperadas.add(FotoItem(it, m.rutaArchivo, m.urlRemota))
                                 }
                             } else {
                                 fotosRecuperadas.add(FotoItem(Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888), null, m.urlRemota))
                             }
                         } else if (!m.urlRemota.isNullOrEmpty()) {
-                             fotosRecuperadas.add(FotoItem(Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888), null, m.urlRemota))
+                            fotosRecuperadas.add(FotoItem(Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888), null, m.urlRemota))
                         }
                     }
                     actaViewModel.setListaFotosCompletas(fotosRecuperadas)
@@ -324,6 +343,7 @@ class HojaRutaFragment : Fragment() {
                                 actaViewModel.Testigo1Localidad = t.localidadOriginal
                                 actaViewModel.Testigo1Cp = t.cpOriginal
                                 actaViewModel.Testigo1FirmaPath = t.firmaPath ?: ""
+                                actaViewModel.Testigo1FirmaUrlRemota = t.firmaUrlRemota
                             }
                             1 -> {
                                 actaViewModel.Testigo2Nombre = t.nombreOriginal
@@ -334,6 +354,7 @@ class HojaRutaFragment : Fragment() {
                                 actaViewModel.Testigo2Localidad = t.localidadOriginal
                                 actaViewModel.Testigo2Cp = t.cpOriginal
                                 actaViewModel.Testigo2FirmaPath = t.firmaPath ?: ""
+                                actaViewModel.Testigo2FirmaUrlRemota = t.firmaUrlRemota
                             }
                         }
                     }
