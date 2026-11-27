@@ -43,6 +43,9 @@ class FaltasFragment : Fragment() {
         // Estándar 3nStar: Foco inicial en el root
         binding.rootFaltas.requestFocus()
 
+        // Asegurar precarga de catálogos si vienen vacíos 🚀
+        actaViewModel.precargarListasPesadas(requireContext())
+
         // Reinicio de scroll al entrar
         binding.scrollFaltas.post {
             binding.scrollFaltas.scrollTo(0, 0)
@@ -56,11 +59,8 @@ class FaltasFragment : Fragment() {
         }
 
 
-        // 1. Conectamos con el Catálogo Real de Room 🚀
-        actaViewModel.todasLasFaltas.observe(viewLifecycleOwner) { listaFaltasRoom ->
-
-            val listaMaestra = listaFaltasRoom.map { "${it.codigo} - ${it.descripcionCorta}" }
-
+        // 1. Conectamos con el Catálogo Optimizado de Faltas 🚀
+        actaViewModel.faltasStrings.observe(viewLifecycleOwner) { listaMaestra ->
             // 🚀 ADAPTER PERSONALIZADO CON FILTRO "CONTAINS" CORREGIDO
             val adapter = crearAdapterLimitado(listaMaestra)
 
@@ -71,7 +71,9 @@ class FaltasFragment : Fragment() {
 
             // 🚀 DISPARADOR MANUAL DEL DROPDOWN AL CLIC
             binding.autoCompleteFaltas.setOnClickListener {
-                binding.autoCompleteFaltas.showDropDown()
+                if (!binding.autoCompleteFaltas.isPopupShowing) {
+                    binding.autoCompleteFaltas.showDropDown()
+                }
             }
 
             // Captura del clic

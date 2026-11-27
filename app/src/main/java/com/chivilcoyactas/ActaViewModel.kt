@@ -18,6 +18,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import androidx.work.workDataOf
+import com.chivilcoyactas.net.RetrofitClient
 import com.chivilcoyactas.net.SincronizacionWorker
 import com.chivilcoyactas.utils.FileDownloader
 import kotlinx.coroutines.Dispatchers
@@ -83,37 +84,90 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
 
     var tipoFormulario: TipoFormulario = TipoFormulario.TRANSITO
 
-    val todasLasFaltas = liveData(viewModelScope.coroutineContext) {
-        emit(catalogoDao.obtenerListaFaltasDirecta())
+    // 🚀 CATÁLOGOS OPTIMIZADOS (Listas de Strings ya procesadas)
+    private val _faltasStrings = MutableLiveData<List<String>>()
+    val faltasStrings: LiveData<List<String>> get() = _faltasStrings
+
+    private val _callesStrings = MutableLiveData<List<String>>()
+    val callesStrings: LiveData<List<String>> get() = _callesStrings
+
+    private val _paisesStrings = MutableLiveData<List<String>>()
+    val paisesStrings: LiveData<List<String>> get() = _paisesStrings
+
+    private val _provinciasStrings = MutableLiveData<List<String>>()
+    val provinciasStrings: LiveData<List<String>> get() = _provinciasStrings
+
+    private val _localidadesStrings = MutableLiveData<List<String>>()
+    val localidadesStrings: LiveData<List<String>> get() = _localidadesStrings
+
+    private val _tiposVehiculoStrings = MutableLiveData<List<String>>()
+    val tiposVehiculoStrings: LiveData<List<String>> get() = _tiposVehiculoStrings
+
+    private val _marcasStrings = MutableLiveData<List<String>>()
+    val marcasStrings: LiveData<List<String>> get() = _marcasStrings
+
+    private val _todasLasFaltas = MutableLiveData<List<TipoFaltaEntity>>()
+    val todasLasFaltas: LiveData<List<TipoFaltaEntity>> get() = _todasLasFaltas
+
+    private val _todosLosTiposVehiculo = MutableLiveData<List<TipoVehiculoEntity>>()
+    val todosLosTiposVehiculo: LiveData<List<TipoVehiculoEntity>> get() = _todosLosTiposVehiculo
+
+    private val _todasLasMarcas = MutableLiveData<List<TipoMarcaEntity>>()
+    val todasLasMarcas: LiveData<List<TipoMarcaEntity>> get() = _todasLasMarcas
+
+    private val _todosLosPaises = MutableLiveData<List<PaisEntity>>()
+    val todosLosPaises: LiveData<List<PaisEntity>> get() = _todosLosPaises
+
+    private val _todasLasProvincias = MutableLiveData<List<TipoProvinciaEntity>>()
+    val todasLasProvincias: LiveData<List<TipoProvinciaEntity>> get() = _todasLasProvincias
+
+    private val _todosLosRolesInvolucrado = MutableLiveData<List<TipoRolInvolucradoEntity>>()
+    val todosLosRolesInvolucrado: LiveData<List<TipoRolInvolucradoEntity>> get() = _todosLosRolesInvolucrado
+
+    fun precargarListasPesadas(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (_faltasStrings.value.isNullOrEmpty()) {
+                val lista = catalogoDao.obtenerListaFaltasDirecta()
+                _todasLasFaltas.postValue(lista)
+                _faltasStrings.postValue(lista.map { "${it.codigo} - ${it.descripcionCorta}" })
+            }
+            if (_callesStrings.value.isNullOrEmpty()) {
+                val calles = context.resources.getStringArray(R.array.calles_chivilcoy_list).toList()
+                _callesStrings.postValue(calles)
+            }
+            if (_paisesStrings.value.isNullOrEmpty()) {
+                val entities = catalogoDao.obtenerPaises()
+                _todosLosPaises.postValue(entities)
+                _paisesStrings.postValue(entities.map { it.nombre.uppercase() })
+            }
+            if (_provinciasStrings.value.isNullOrEmpty()) {
+                val entities = catalogoDao.obtenerProvincias()
+                _todasLasProvincias.postValue(entities)
+                _provinciasStrings.postValue(entities.map { it.nombre.uppercase() })
+            }
+            if (_localidadesStrings.value.isNullOrEmpty()) {
+                val locs = catalogoDao.obtenerTodasLasLocalidades().map { it.nombre.uppercase() }
+                _localidadesStrings.postValue(locs)
+            }
+            if (_tiposVehiculoStrings.value.isNullOrEmpty()) {
+                val entities = catalogoDao.obtenerTiposVehiculos()
+                _todosLosTiposVehiculo.postValue(entities)
+                _tiposVehiculoStrings.postValue(entities.map { it.nombre.uppercase() })
+            }
+            if (_marcasStrings.value.isNullOrEmpty()) {
+                val entities = catalogoDao.obtenerTodasLasMarcas()
+                _todasLasMarcas.postValue(entities)
+                _marcasStrings.postValue(entities.map { it.nombre.uppercase() })
+            }
+            if (_todosLosRolesInvolucrado.value.isNullOrEmpty()) {
+                _todosLosRolesInvolucrado.postValue(catalogoDao.obtenerTodosLosRolesInvolucrado())
+            }
+        }
     }
 
     var listaReparticiones: List<ReparticionDto> = emptyList()
     var idReparticionSeleccionada: Int? = null
     var idTipoActaSeleccionada: Int? = null
-
-    val todosLosTiposVehiculo = liveData(viewModelScope.coroutineContext) {
-        emit(catalogoDao.obtenerTiposVehiculos())
-    }
-
-    val todasLasMarcas = liveData(viewModelScope.coroutineContext) {
-        emit(catalogoDao.obtenerTodasLasMarcas())
-    }
-
-    val todosLosPaises = liveData(viewModelScope.coroutineContext) {
-        emit(catalogoDao.obtenerPaises())
-    }
-
-    val todasLasProvincias = liveData(viewModelScope.coroutineContext) {
-        emit(catalogoDao.obtenerProvincias())
-    }
-
-    fun obtenerProvinciasPorPais(paisId: Int) = liveData(viewModelScope.coroutineContext) {
-        emit(catalogoDao.obtenerProvinciasPorPais(paisId))
-    }
-
-    val todosLosRolesInvolucrado = liveData(viewModelScope.coroutineContext) {
-        emit(catalogoDao.obtenerTodosLosRolesInvolucrado())
-    }
 
     var fecha: String = ""
     var hora: String = ""
@@ -246,7 +300,8 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                     idCalle = idCalleInfractor,
                     idPais = idPaisInfractor,
                     tipoVinculo = "",
-                    firmaPath = firmaInfractorPath
+                    firmaPath = firmaInfractorPath,
+                    firmaUrlRemota = firmaInfractorUrlRemota
                 )
             }
 
@@ -257,6 +312,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                     mapa[clave] = p.copy()
                 } else {
                     if (mapa[clave]?.firmaPath == null) mapa[clave]?.firmaPath = p.firmaPath
+                    if (mapa[clave]?.firmaUrlRemota == null) mapa[clave]?.firmaUrlRemota = p.firmaUrlRemota
                 }
             }
 
@@ -321,6 +377,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var Testigo1IdPais: Int? = null
     var Testigo1IdCalle: Int? = null
     var Testigo1FirmaPath: String? = null
+    var Testigo1FirmaUrlRemota: String? = null
     var Testigo2Dni: String = ""
     var Testigo2Nombre: String = ""
     var Testigo2Calle: String = ""
@@ -332,6 +389,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var Testigo2IdPais: Int? = null
     var Testigo2IdCalle: Int? = null
     var Testigo2FirmaPath: String? = null
+    var Testigo2FirmaUrlRemota: String? = null
 
     var procedimiento: String = ""
     var seNiegaAFirmar: Boolean = false
@@ -444,6 +502,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                         nombreOriginal = "${t.nombre ?: ""} ${t.apellido ?: ""}".trim(),
                         dniOriginal = t.dni ?: "",
                         domicilioOriginal = t.domicilio ?: "",
+                        calleOriginal = t.domicilio ?: "", // 🚀 AGREGADO: Mapeo de calle para la UI
                         alturaCalle = t.altura ?: "",
                         provinciaOriginal = t.provincia ?: "BUENOS AIRES",
                         localidadOriginal = t.localidad ?: "CHIVILCOY",
@@ -762,15 +821,22 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         db.actaDao().eliminarMediaPorActaId(idLocal)
         _listaFotos.value?.let { fotos ->
             db.actaDao().insertarMedia(fotos.mapIndexed { i, item ->
-                val r = if (item.rutaLocal != null && File(item.rutaLocal!!).exists()) {
-                    item.rutaLocal!!
-                } else {
-                    guardarBitmapEnAlmacenamiento(item.bitmap, "acta_${idLocal}_foto_${i + 1}.jpg")
+                var r = item.rutaLocal
+                // Solo guardamos el bitmap a disco si NO tenemos una ruta local válida
+                // Y si el bitmap no es el placeholder de 1x1 (fotos bajando)
+                if (r.isNullOrEmpty() || !File(r).exists()) {
+                    if (item.bitmap.width > 1 && item.bitmap.height > 1) {
+                        r = guardarBitmapEnAlmacenamiento(item.bitmap, "acta_${idLocal}_foto_${i + 1}.jpg")
+                    } else {
+                        // Es un placeholder, mantenemos ruta local nula para que el descargador intente de nuevo
+                        r = null
+                    }
                 }
+
                 ActaMediaEntity(
                     actaId = idLocal, 
                     tipoMedia = "FOTO_${i + 1}", 
-                    rutaArchivo = r,
+                    rutaArchivo = r ?: "",
                     urlRemota = item.urlRemota // 👈 Preservamos el vínculo con el servidor
                 )
             })
@@ -843,6 +909,35 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    suspend fun obtenerBorradoresRemotos(): List<ActaBorradorDto> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val prefs = getApplication<Application>().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
+                val idInspector = prefs.getInt("INSPECTOR_ID", -1)
+                val idReparticion = prefs.getInt("REPARTICION_ID", -1)
+                
+                if (idInspector == -1 || idReparticion == -1) return@withContext emptyList<ActaBorradorDto>()
+
+                val response = RetrofitClient.apiService.obtenerActasPendientes(
+                    idInspector = idInspector,
+                    idReparticion = idReparticion,
+                    tipoFormulario = tipoFormulario.name
+                )
+
+                if (response.isSuccessful) {
+                    val lista = response.body() ?: emptyList()
+                    procesarYGuardarBorradores(lista) // 🚀 Actualiza la DB local
+                    lista
+                } else {
+                    emptyList()
+                }
+            } catch (e: Exception) {
+                Log.e("ActaViewModel", "Error al obtener borradores: ${e.message}")
+                emptyList()
+            }
+        }
+    }
+
     fun eliminarFoto(index: Int) {
         val currentList = _listaFotos.value ?: return
         if (index in currentList.indices) {
@@ -865,14 +960,21 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun descargarArchivosSiFaltan(actaId: Long) {
+        android.util.Log.d("ActaViewModel", "Iniciando descarga de archivos para acta local: $actaId")
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val acta = db.actaDao().obtenerActaCompleta(actaId) ?: return@launch
+                val acta = db.actaDao().obtenerActaCompleta(actaId) ?: run {
+                    android.util.Log.e("ActaViewModel", "No se encontró el acta $actaId en la DB local")
+                    return@launch
+                }
                 
                 // 1. Descarga de Fotos/Media de la Inspección
+                android.util.Log.d("ActaViewModel", "Fotos a procesar: ${acta.media.size}")
                 acta.media.forEach { m ->
                     if (!m.urlRemota.isNullOrBlank() && (m.rutaArchivo.isNullOrBlank() || !File(m.rutaArchivo).exists())) {
+                        android.util.Log.d("ActaViewModel", "Descargando foto: ${m.urlRemota}")
                         FileDownloader.descargarYGuardar(getApplication(), m.urlRemota, "actas")?.let { rutaLocal ->
+                            android.util.Log.d("ActaViewModel", "Foto descargada en: $rutaLocal")
                             db.actaDao().actualizarRutaLocalMedia(m.id, rutaLocal)
                             
                             if (actaId == idActaLocal) {
@@ -881,7 +983,8 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                                         val list = _listaFotos.value?.toMutableList() ?: mutableListOf()
                                         val existingIndex = list.indexOfFirst { it.urlRemota == m.urlRemota }
                                         if (existingIndex != -1) {
-                                            list[existingIndex] = list[existingIndex].copy(rutaLocal = rutaLocal)
+                                            android.util.Log.d("ActaViewModel", "Actualizando bitmap en LiveData para ${m.urlRemota}")
+                                            list[existingIndex] = list[existingIndex].copy(rutaLocal = rutaLocal, bitmap = b)
                                         } else {
                                             list.add(FotoItem(b, rutaLocal, m.urlRemota))
                                         }
@@ -890,6 +993,8 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                                 }
                             }
                         }
+                    } else {
+                        android.util.Log.d("ActaViewModel", "Foto omitida (ya existe o sin URL): ${m.rutaArchivo}")
                     }
                 }
 
@@ -965,15 +1070,23 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                                 val dniLimpioT1 = Testigo1Dni.replace(".", "").replace("-", "").trim()
                                 val dniLimpioT2 = Testigo2Dni.replace(".", "").replace("-", "").trim()
 
-                                if (dniLimpioT.isNotEmpty()) {
-                                    if (dniLimpioT == dniLimpioT1) {
-                                        Testigo1FirmaPath = rutaTestigo
-                                        refreshFirmas.value = true
-                                    }
-                                    if (dniLimpioT == dniLimpioT2) {
-                                        Testigo2FirmaPath = rutaTestigo
-                                        refreshFirmas.value = true
-                                    }
+                                val nomLimpioT = t.nombreOriginal.trim().lowercase()
+                                val nomLimpioT1 = Testigo1Nombre.trim().lowercase()
+                                val nomLimpioT2 = Testigo2Nombre.trim().lowercase()
+
+                                val matchT1 = (dniLimpioT.isNotEmpty() && dniLimpioT == dniLimpioT1) || 
+                                              (dniLimpioT.isEmpty() && nomLimpioT.isNotEmpty() && nomLimpioT == nomLimpioT1)
+                                
+                                val matchT2 = (dniLimpioT.isNotEmpty() && dniLimpioT == dniLimpioT2) || 
+                                              (dniLimpioT.isEmpty() && nomLimpioT.isNotEmpty() && nomLimpioT == nomLimpioT2)
+
+                                if (matchT1) {
+                                    Testigo1FirmaPath = rutaTestigo
+                                    refreshFirmas.value = true
+                                }
+                                if (matchT2) {
+                                    Testigo2FirmaPath = rutaTestigo
+                                    refreshFirmas.value = true
                                 }
                             }
                         }
@@ -1003,6 +1116,23 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 emptyList()
             }
             withContext(Dispatchers.Main) { callback(lista) }
+        }
+    }
+
+    suspend fun liberarBloqueo(): Boolean {
+        val idServ = idServer ?: return true
+        val prefs = getApplication<Application>().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
+        val idInspector = prefs.getInt("INSPECTOR_ID", -1)
+        if (idInspector == -1) return false
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val response = RetrofitClient.apiService.desbloquearActa(idServ, idInspector)
+                response.isSuccessful && response.body()?.success == true
+            } catch (e: Exception) {
+                Log.e("ActaViewModel", "Error al liberar bloqueo: ${e.message}")
+                false
+            }
         }
     }
 
@@ -1114,6 +1244,8 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         Testigo1IdPais = 32
         Testigo1Pais = "ARGENTINA"
         Testigo1IdCalle = null
+        Testigo1FirmaPath = null
+        Testigo1FirmaUrlRemota = null
         Testigo2Dni = ""
         Testigo2Nombre = ""
         Testigo2Calle = ""
@@ -1125,6 +1257,8 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         Testigo2IdPais = 32
         Testigo2Pais = "ARGENTINA"
         Testigo2IdCalle = null
+        Testigo2FirmaPath = null
+        Testigo2FirmaUrlRemota = null
         seNiegaAFirmar = false
         observaciones = ""
         _listaFotos.value = emptyList()

@@ -83,9 +83,34 @@ class SecuestroFragment : Fragment() {
         }
 
         binding.btnVolverSecuestro.setOnClickListener {
-            guardarInventarioDinamico()
-            findNavController().navigateUp()
+            // 🚀 Si es un acta de tránsito remota, el Secuestro es la pantalla de inicio
+            if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO && actaViewModel.idServer != null) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    actaViewModel.liberarBloqueo()
+                    actaViewModel.resetearActa()
+                    findNavController().navigate(R.id.hojaRutaFragment)
+                }
+            } else {
+                guardarInventarioDinamico()
+                findNavController().navigateUp()
+            }
         }
+
+        val callback = object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO && actaViewModel.idServer != null) {
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        actaViewModel.liberarBloqueo()
+                        actaViewModel.resetearActa()
+                        findNavController().navigate(R.id.hojaRutaFragment)
+                    }
+                } else {
+                    guardarInventarioDinamico()
+                    findNavController().popBackStack()
+                }
+            }
+        }
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, callback)
 
         binding.scrollSecuestro.setOnTouchListener { _, _ ->
             (activity as? MainActivity)?.hideKeyboard()

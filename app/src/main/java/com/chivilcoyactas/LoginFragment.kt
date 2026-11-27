@@ -219,9 +219,9 @@ class LoginFragment : Fragment() {
                             }
 
                             // 2. Sincronizar Borradores
-                            loginData.actasBorrador?.let {
+                            /*loginData.actasBorrador?.let {
                                 actaViewModel.procesarYGuardarBorradores(it)
-                            }
+                            }*/
 
                             withContext(Dispatchers.Main) {
                                 binding.loadingOverlay.visibility = View.GONE

@@ -108,8 +108,7 @@ class VehiculoFragment : Fragment() {
         // ==========================================
 
         // 1. CARGA DE TIPOS DE VEHÍCULO
-        actaViewModel.todosLosTiposVehiculo.observe(viewLifecycleOwner) { listaTipos ->
-            val nombresTipos = listaTipos.map { it.nombre }
+        actaViewModel.tiposVehiculoStrings.observe(viewLifecycleOwner) { nombresTipos ->
             val adapterTipo = crearAdapterLimitado(nombresTipos)
             binding.autoCompleteTipoVehiculo.setAdapter(adapterTipo)
 
@@ -150,8 +149,7 @@ class VehiculoFragment : Fragment() {
         }
 
         // 2. CARGA DE MARCAS Y RESTAURACIÓN DE MODELOS
-        actaViewModel.todasLasMarcas.observe(viewLifecycleOwner) { listaMarcas ->
-            val nombresMarcas = listaMarcas.map { it.nombre }
+        actaViewModel.marcasStrings.observe(viewLifecycleOwner) { nombresMarcas ->
             val adapterMarca = crearAdapterLimitado(nombresMarcas)
             binding.autoCompleteMarca.setAdapter(adapterMarca)
 
@@ -242,15 +240,17 @@ class VehiculoFragment : Fragment() {
         }
 
         // Restaurar valores guardados previamente en el ViewModel
-        binding.etDominio.setText(actaViewModel.dominio)
-
-        // 🚀 Restaurar el formato de patente si ya hay un dominio cargado
         if (actaViewModel.dominio.isNotEmpty()) {
+            binding.etDominio.setText(actaViewModel.dominio)
+            binding.etDominio.isEnabled = true
+            binding.viewPatenteOverlay.visibility = View.GONE
+            
             if (actaViewModel.dominio.length == 6) {
                 binding.chipPatenteVieja.isChecked = true
             } else if (actaViewModel.dominio.length >= 7) {
                 binding.chipPatenteNueva.isChecked = true
             }
+            actualizarFormatoSegunSeleccion()
         }
 
         binding.autoCompleteMarca.setText(actaViewModel.marca, false)
@@ -424,6 +424,13 @@ class VehiculoFragment : Fragment() {
     }
 
     private fun ejecutarSiguiente() {
+        // 1. Validar selección de formato de patente si hay un tipo de vehículo seleccionado
+        if (binding.autoCompleteTipoVehiculo.text.isNotEmpty() && binding.cgFormatoPatente.checkedChipId == View.NO_ID) {
+            resaltarCardFormatoPatente()
+            Toast.makeText(context, "Debe seleccionar el formato de la patente", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         // 2. Guardar textos en el ViewModel desde las vistas
         actaViewModel.tipoVehiculo = binding.autoCompleteTipoVehiculo.text.toString().trim()
         actaViewModel.marca = binding.autoCompleteMarca.text.toString().trim().uppercase()

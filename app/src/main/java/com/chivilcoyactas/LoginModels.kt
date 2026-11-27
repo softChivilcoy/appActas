@@ -27,8 +27,8 @@ data class LoginResponse(
     @SerializedName("puntoEmisionId") val puntoEmisionId: Int,
     @SerializedName("puntoEmisionCodigo") val puntoEmisionCodigo: Int,
     @SerializedName("ultimaSecuencia") val ultimaSecuencia: Int,
-    @SerializedName("reparticiones") val reparticiones: List<ReparticionDto>?,
-    @SerializedName("actasBorrador") val actasBorrador: List<ActaBorradorDto>? = emptyList()
+    @SerializedName("reparticiones") val reparticiones: List<ReparticionDto>?
+    //@SerializedName("actasBorrador") val actasBorrador: List<ActaBorradorDto>? = emptyList()
 )
 
 data class ActaBorradorDto(

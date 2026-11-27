@@ -6,8 +6,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.chivilcoyactas.databinding.ItemHojaRutaBinding
 
 class HojaRutaAdapter(
-    private var items: List<ItemHojaRuta>,
-    private val onItemClick: (ItemHojaRuta) -> Unit
+    private var items: List<ItemHojaRuta> = emptyList(),
+    private val onItemClick: (ItemHojaRuta) -> Unit,
+    private val onDerivarClick: (ItemHojaRuta) -> Unit = {}
 ) : RecyclerView.Adapter<HojaRutaAdapter.HojaRutaViewHolder>() {
 
     private var itemsFull: List<ItemHojaRuta> = ArrayList(items)

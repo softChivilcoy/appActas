@@ -99,9 +99,10 @@ class FirmaFragment : Fragment() {
         binding.btnIrAFirmar.setOnClickListener {
             val seNiega = binding.checkSeNiegaAFirmar.isChecked
 
-            // 1. Validar Inspector (SIEMPRE REQUERIDO: manual o perfil)
+            // 1. Validar Inspector (SIEMPRE REQUERIDO: manual, perfil o remota)
             val tieneFirmaInspector = !actaViewModel.firmaInspectorPath.isNullOrEmpty() ||
-                                      !actaViewModel.firmaInspectorBase64.isNullOrEmpty()
+                                      !actaViewModel.firmaInspectorBase64.isNullOrEmpty() ||
+                                      !actaViewModel.firmaInspectorUrlRemota.isNullOrEmpty()
             
             if (!tieneFirmaInspector) {
                 Toast.makeText(requireContext(), "Falta firma del Inspector (Verifique perfil o firme manualmente).", Toast.LENGTH_LONG).show()
@@ -111,17 +112,17 @@ class FirmaFragment : Fragment() {
             // 2. Validar Testigos e Infractores (Solo si NO se niega)
             if (!seNiega) {
                 // Testigo 1
-                if (!actaViewModel.Testigo1Nombre.isNullOrBlank() && actaViewModel.Testigo1FirmaPath.isNullOrEmpty()) {
+                if (!actaViewModel.Testigo1Nombre.isNullOrBlank() && actaViewModel.Testigo1FirmaPath.isNullOrEmpty() && actaViewModel.Testigo1FirmaUrlRemota.isNullOrEmpty()) {
                     Toast.makeText(requireContext(), "Falta firma de Testigo 1: ${actaViewModel.Testigo1Nombre}", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 // Testigo 2
-                if (!actaViewModel.Testigo2Nombre.isNullOrBlank() && actaViewModel.Testigo2FirmaPath.isNullOrEmpty()) {
+                if (!actaViewModel.Testigo2Nombre.isNullOrBlank() && actaViewModel.Testigo2FirmaPath.isNullOrEmpty() && actaViewModel.Testigo2FirmaUrlRemota.isNullOrEmpty()) {
                     Toast.makeText(requireContext(), "Falta firma de Testigo 2: ${actaViewModel.Testigo2Nombre}", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 // Infractores / Vinculados (Todos los que están en la lista)
-                val infractorSinFirma = actaViewModel.listaInfractores.find { it.firmaPath.isNullOrEmpty() }
+                val infractorSinFirma = actaViewModel.listaInfractores.find { it.firmaPath.isNullOrEmpty() && it.firmaUrlRemota.isNullOrEmpty() }
                 if (infractorSinFirma != null) {
                     Toast.makeText(requireContext(), "Falta firma de: ${infractorSinFirma.nombre}", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
@@ -208,10 +209,12 @@ class FirmaFragment : Fragment() {
 
         // 1. Botones para Testigos
         if (!actaViewModel.Testigo1Nombre.isNullOrBlank()) {
-            agregarFilaFirma("Testigo: ${actaViewModel.Testigo1Nombre}", "TESTIGO_1", !actaViewModel.Testigo1FirmaPath.isNullOrEmpty())
+            val yaFirmado = !actaViewModel.Testigo1FirmaPath.isNullOrEmpty() || !actaViewModel.Testigo1FirmaUrlRemota.isNullOrEmpty()
+            agregarFilaFirma("Testigo: ${actaViewModel.Testigo1Nombre}", "TESTIGO_1", yaFirmado)
         }
         if (!actaViewModel.Testigo2Nombre.isNullOrBlank()) {
-            agregarFilaFirma("Testigo: ${actaViewModel.Testigo2Nombre}", "TESTIGO_2", !actaViewModel.Testigo2FirmaPath.isNullOrEmpty())
+            val yaFirmado = !actaViewModel.Testigo2FirmaPath.isNullOrEmpty() || !actaViewModel.Testigo2FirmaUrlRemota.isNullOrEmpty()
+            agregarFilaFirma("Testigo: ${actaViewModel.Testigo2Nombre}", "TESTIGO_2", yaFirmado)
         }
 
         // 2. Botones para Vinculados / Infractores
@@ -219,7 +222,8 @@ class FirmaFragment : Fragment() {
             val rol = p.tipoVinculo ?: "Infractor"
             val texto = "$rol: ${p.nombre}"
             val clave = if (p.dni.isNotBlank()) p.dni.replace(".", "").replace("-", "").trim() else p.nombre.trim().lowercase()
-            agregarFilaFirma(texto, "VINCULO_$clave", !p.firmaPath.isNullOrEmpty())
+            val yaFirmado = !p.firmaPath.isNullOrEmpty() || !p.firmaUrlRemota.isNullOrEmpty()
+            agregarFilaFirma(texto, "VINCULO_$clave", yaFirmado)
         }
 
         // 3. Firma del Inspector
@@ -227,12 +231,13 @@ class FirmaFragment : Fragment() {
         val firmaPerfil = prefs.getString("INSPECTOR_FIRMA_BASE64", null)
         val nombreIns = prefs.getString("INSPECTOR_NOMBRE", "Inspector")
 
-        // 🚀 Si tiene perfil o firma manual, actúa como si ya estuviera firmado (check verde)
+        // 🚀 Si tiene perfil, firma manual o firma remota, actúa como si ya estuviera firmado
         val yaFirmadoManualmente = !actaViewModel.firmaInspectorPath.isNullOrEmpty()
+        val yaFirmadoRemoto = !actaViewModel.firmaInspectorUrlRemota.isNullOrEmpty()
         val tienePerfil = !firmaPerfil.isNullOrEmpty()
-        val yaEstaFirmado = yaFirmadoManualmente || tienePerfil
+        val yaEstaFirmado = yaFirmadoManualmente || tienePerfil || yaFirmadoRemoto
 
-        val textoBoton = if (tienePerfil && !yaFirmadoManualmente) {
+        val textoBoton = if (tienePerfil && !yaFirmadoManualmente && !yaFirmadoRemoto) {
             "Firma Inspector (Perfil OK): $nombreIns"
         } else {
             "Firma Inspector: $nombreIns"
@@ -322,14 +327,17 @@ class FirmaFragment : Fragment() {
             tag == "TESTIGO_1" -> {
                 borrarArchivoFisico(actaViewModel.Testigo1FirmaPath)
                 actaViewModel.Testigo1FirmaPath = null
+                actaViewModel.Testigo1FirmaUrlRemota = null
             }
             tag == "TESTIGO_2" -> {
                 borrarArchivoFisico(actaViewModel.Testigo2FirmaPath)
                 actaViewModel.Testigo2FirmaPath = null
+                actaViewModel.Testigo2FirmaUrlRemota = null
             }
             tag == "INSPECTOR" -> {
                 borrarArchivoFisico(actaViewModel.firmaInspectorPath)
                 actaViewModel.firmaInspectorPath = null
+                actaViewModel.firmaInspectorUrlRemota = null
             }
             tag.startsWith("VINCULO_") -> {
                 val identificador = tag.replace("VINCULO_", "")
@@ -342,6 +350,7 @@ class FirmaFragment : Fragment() {
                 if (identificador == clavePrincipal) {
                     borrarArchivoFisico(actaViewModel.firmaInfractorPath)
                     actaViewModel.firmaInfractorPath = null
+                    actaViewModel.firmaInfractorUrlRemota = null
                 }
                 
                 // 2. Limpiar en el mapa de vinculados
@@ -350,6 +359,7 @@ class FirmaFragment : Fragment() {
                     if (clavePv == identificador) {
                         borrarArchivoFisico(p.firmaPath)
                         p.firmaPath = null
+                        p.firmaUrlRemota = null
                     }
                 }
             }
@@ -460,13 +470,16 @@ class FirmaFragment : Fragment() {
             if (testigoIndexActual == 1) {
                 borrarArchivoFisico(actaViewModel.Testigo1FirmaPath)
                 actaViewModel.Testigo1FirmaPath = ruta
+                actaViewModel.Testigo1FirmaUrlRemota = null
             } else {
                 borrarArchivoFisico(actaViewModel.Testigo2FirmaPath)
                 actaViewModel.Testigo2FirmaPath = ruta
+                actaViewModel.Testigo2FirmaUrlRemota = null
             }
         } else if (claveVinculoActual == "INSPECTOR") {
             borrarArchivoFisico(actaViewModel.firmaInspectorPath)
             actaViewModel.firmaInspectorPath = ruta
+            actaViewModel.firmaInspectorUrlRemota = null
         } else {
             val claveAComparar = claveVinculoActual ?: ""
 
@@ -478,6 +491,7 @@ class FirmaFragment : Fragment() {
             if (claveAComparar == clavePrincipal) {
                 borrarArchivoFisico(actaViewModel.firmaInfractorPath)
                 actaViewModel.firmaInfractorPath = ruta
+                actaViewModel.firmaInfractorUrlRemota = null
             }
 
             // Actualizar en el mapa de vinculados (IMPORTANTE: Recorrer para actualizar el objeto real)
@@ -486,6 +500,7 @@ class FirmaFragment : Fragment() {
                 if (clavePv == claveAComparar) {
                     borrarArchivoFisico(p.firmaPath)
                     p.firmaPath = ruta
+                    p.firmaUrlRemota = null
                 }
             }
         }
@@ -542,26 +557,33 @@ class FirmaFragment : Fragment() {
 
         loadingDialog.show()
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                actaViewModel.guardarActaLocal(estadoActa)
-                withContext(Dispatchers.Main) {
-                    loadingDialog.dismiss()
-                    val mensaje = if (estadoActa == "BORRADOR") {
-                        "Borrador guardado localmente"
-                    } else {
-                        "Acta guardada y en cola de envío"
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    // 1. Liberar el bloqueo en el servidor para actas remotas
+                    /*if (actaViewModel.idServer != null) {
+                        actaViewModel.liberarBloqueo()
+                    }*/
+
+                    // 1. Guardar el acta (esto también encola la sincronización si no es borrador)
+                    actaViewModel.guardarActaLocal(estadoActa)
+                    
+                    withContext(Dispatchers.Main) {
+                        loadingDialog.dismiss()
+                        val mensaje = if (estadoActa == "BORRADOR") {
+                            "Borrador guardado localmente"
+                        } else {
+                            "Acta guardada y en cola de envío"
+                        }
+                        Toast.makeText(requireContext(), mensaje, Toast.LENGTH_SHORT).show()
+                        findNavController().navigate(R.id.action_firma_to_exito)
                     }
-                    Toast.makeText(requireContext(), mensaje, Toast.LENGTH_SHORT).show()
-                    findNavController().navigate(R.id.action_firma_to_exito)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    loadingDialog.dismiss()
-                    Toast.makeText(requireContext(), "Error al guardar: ${e.message}", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        loadingDialog.dismiss()
+                        Toast.makeText(requireContext(), "Error al guardar: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
-        }
     }
 
     private fun guardarBitmapEnAlmacenamiento(bitmap: Bitmap, nombreArchivo: String): String {

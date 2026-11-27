@@ -41,7 +41,8 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/textInputLayoutFaltas"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                app:endIconMode="dropdown_menu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
@@ -55,7 +56,7 @@
                     android:dropDownHeight="wrap_content"
                     android:imeOptions="actionNext"
                     android:importantForAutofill="no"
-                    android:inputType="text|textNoSuggestions|textVisiblePassword"
+                    android:inputType="text|textCapSentences|textNoSuggestions"
                     android:singleLine="true"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="16sp" />

@@ -37,6 +37,19 @@ interface ActaApiService {
         @Query("tipoFormulario") tipoFormulario: String
     ): Response<List<com.chivilcoyactas.ActaBorradorDto>>
 
+
+    @GET("api/bloquear")
+    suspend fun bloquearActa(
+        @Query("id") idServer: Long,
+        @Query("idInspector") idInspector: Int
+    ): Response<SincronizacionResponse>
+
+    @GET("api/desbloquear")
+    suspend fun desbloquearActa(
+        @Query("id") idServer: Long,
+        @Query("idInspector") idInspector: Int
+    ): Response<SincronizacionResponse>
+
     @GET
     suspend fun descargarArchivo(@retrofit2.http.Url url: String): okhttp3.ResponseBody
 }

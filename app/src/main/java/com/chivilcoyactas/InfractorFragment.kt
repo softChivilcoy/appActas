@@ -52,6 +52,11 @@ class InfractorFragment : Fragment() {
 
     private var activeScanningBinding: ItemDatosVinculoBinding? = null
 
+    // 🚀 CACHÉ DE CATÁLOGOS PARA EVITAR DEMORAS EN UI
+    private var listaCallesCached: List<String>? = null
+    private var listaPaisesCached: List<String>? = null
+    private var listaProvinciasCached: List<String>? = null
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -90,6 +95,19 @@ class InfractorFragment : Fragment() {
             binding.chipAportaDatos.width = anchoPorChip
             binding.chipSeNiega.width = anchoPorChip
             binding.chipNoEsta.width = anchoPorChip
+        }
+
+        // 🚀 PRECARGA DE CATÁLOGOS OPTIMIZADA DESDE VIEWMODEL
+        actaViewModel.callesStrings.observe(viewLifecycleOwner) { lista ->
+            listaCallesCached = lista
+        }
+
+        actaViewModel.paisesStrings.observe(viewLifecycleOwner) { lista ->
+            listaPaisesCached = lista
+        }
+
+        actaViewModel.provinciasStrings.observe(viewLifecycleOwner) { lista ->
+            listaProvinciasCached = lista
         }
 
         actaViewModel.todosLosRolesInvolucrado.observe(viewLifecycleOwner) { roles ->
@@ -390,12 +408,13 @@ class InfractorFragment : Fragment() {
         // 1. Configuración de autocompletado de CALLES (Editable + Sugerencias)
         item.etCalle.filters = arrayOf(autoFilterUpper)
         item.etCalle.dropDownVerticalOffset = -20
-        val callesChivilcoy = resources.getStringArray(R.array.calles_chivilcoy_list)
         
-        // 🚀 ADAPTER PERSONALIZADO CON FILTRO "CONTAINS" CORREGIDO
-        val adapterCalles = crearAdapterLimitado(callesChivilcoy.toList())
+        // 🚀 USAR CACHÉ DE CALLES (OBSERVER)
+        actaViewModel.callesStrings.observe(viewLifecycleOwner) { calles ->
+            val adapterCalles = crearAdapterLimitado(calles)
+            item.etCalle.setAdapter(adapterCalles)
+        }
         
-        item.etCalle.setAdapter(adapterCalles)
         // 🚀 Limitar la altura física del dropdown para mostrar ~4 items y habilitar scroll
         item.etCalle.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
         // Forzamos que sea editable y muestre el teclado normalmente como en Testigos.kt
@@ -496,14 +515,11 @@ class InfractorFragment : Fragment() {
             }
         }
 
-        // 2. Configuración de PAISES
-        actaViewModel.todosLosPaises.observe(viewLifecycleOwner) { listaPaises ->
-            val nombresPaises = listaPaises.map { it.nombre.uppercase() }
+        // 2. Configuración de PAISES (Usando Caché)
+        actaViewModel.paisesStrings.observe(viewLifecycleOwner) { nombresPaises ->
             val adapterPais = crearAdapterLimitado(nombresPaises)
             item.autoCompletePais.setAdapter(adapterPais)
-
-            val dropHeight = (200 * resources.displayMetrics.density).toInt()
-            item.autoCompletePais.dropDownHeight = dropHeight
+            item.autoCompletePais.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
         }
 
         item.autoCompletePais.setOnItemClickListener { parent, _, position, _ ->
@@ -534,22 +550,19 @@ class InfractorFragment : Fragment() {
             actualizarResumen()
         }
 
-        // 3. Configuración de PROVINCIAS (Combo reactivo)
-        actaViewModel.todasLasProvincias.observe(viewLifecycleOwner) { listaProvincias ->
-            val nombresProvincias = listaProvincias.map { it.nombre.uppercase() }
+        // 3. Configuración de PROVINCIAS (Usando Caché)
+        actaViewModel.provinciasStrings.observe(viewLifecycleOwner) { nombresProvincias ->
             val adapterProvincia = crearAdapterLimitado(nombresProvincias)
             item.autoCompleteProvincia.setAdapter(adapterProvincia)
-
-            // 🚀 Limitar la altura física del dropdown para mostrar ~4 items y habilitar scroll
+            
             val dropHeight = (200 * resources.displayMetrics.density).toInt()
             item.autoCompleteProvincia.dropDownHeight = dropHeight
             item.autoCompleteLocalidad.dropDownHeight = dropHeight
-            item.etCalle.dropDownHeight = dropHeight
+        }
 
-            // Si es la carga inicial y el campo está vacío, nos aseguramos de cargar localidades de BA
-            if (item.autoCompleteProvincia.text.toString().uppercase() == "BUENOS AIRES") {
-                cargarLocalidades("BUENOS AIRES")
-            }
+        // Si es la carga inicial y el campo está vacío, nos aseguramos de cargar localidades de BA
+        if (item.autoCompleteProvincia.text.toString().uppercase() == "BUENOS AIRES") {
+            cargarLocalidades("BUENOS AIRES")
         }
 
         item.autoCompleteProvincia.doAfterTextChanged {

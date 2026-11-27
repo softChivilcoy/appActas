@@ -89,6 +89,10 @@ class MainActivity : AppCompatActivity() {
 
         // 👇 AGREGÁ ESTE BLOQUE ACÁ AL FINAL DEL ONCREATE 👇
         configurarSincronizacionCatalogos()
+
+        // 🚀 PRECARGA DE CATÁLOGOS PESADOS (Calles, Países, Provincias)
+        // Se ejecuta una sola vez al iniciar la app para que los fragmentos carguen instantáneamente.
+        actaViewModel.precargarListasPesadas(this)
     }
 
     private fun configurarSincronizacionCatalogos() {

@@ -64,6 +64,12 @@ data class ActaCompleta(
         parentColumn = "idLocal",
         entityColumn = "actaId"
     )
-    val testigos: List<ActaTestigoEntity>
+    val testigos: List<ActaTestigoEntity>,
+
+    @Relation(
+        parentColumn = "idLocal",
+        entityColumn = "actaId"
+    )
+    val secuestros: List<ActaSecuestroEntity>
 
 )

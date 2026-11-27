@@ -46,6 +46,7 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
     private var markerActual: Marker? = null
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
+    private var locationCallback: com.google.android.gms.location.LocationCallback? = null
 
     private var latitudActual: Double = 0.0
     private var longitudActual: Double = 0.0
@@ -95,11 +96,15 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
         // Se Inicia SIEMPRE la instancia para evitar el crash si se accede luego
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
 
-        // Configuración botón volver (específico Inspección)
-        if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
+        // Configuración botón volver (específico Inspección Remota)
+        if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION && actaViewModel.idServer != null) {
             binding.btnVolverUbicacion.visibility = View.VISIBLE
             binding.btnVolverUbicacion.setOnClickListener {
-                findNavController().navigate(R.id.hojaRutaFragment)
+                viewLifecycleOwner.lifecycleScope.launch {
+                    actaViewModel.liberarBloqueo()
+                    actaViewModel.resetearActa()
+                    findNavController().navigate(R.id.hojaRutaFragment)
+                }
             }
         }
 
@@ -176,18 +181,17 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
 
         // --- 1. CONFIGURACIÓN DEL BUSCADOR DE CALLES OFFLINE ---
 
-        // Cargamos el listado completo desde el XML de recursos de la App
-        val callesChivilcoy = resources.getStringArray(R.array.calles_chivilcoy_list)
+        // 🚀 OBSERVAMOS LAS CALLES PRE-CARGADAS DESDE EL VIEWMODEL (EVITA BLOQUEO DE UI)
+        actaViewModel.callesStrings.observe(viewLifecycleOwner) { calles ->
+            if (calles.isNullOrEmpty()) return@observe
+            
+            val listaSugerenciasMutables = ArrayList(calles)
+            val adapter = crearAdapterLimitado(listaSugerenciasMutables)
+            binding.acCalle.setAdapter(adapter)
 
-        // 🚀 Pasamos una copia MUTABLE (ArrayList) al constructor para evitar el crash
-        val listaSugerenciasMutables = ArrayList(callesChivilcoy.toList())
-
-        // Vinculamos el nuevo adapter blindado
-        val adapter = crearAdapterLimitado(listaSugerenciasMutables)
-        binding.acCalle.setAdapter(adapter)
-
-        // 🚀 Limitar la altura física del dropdown para mostrar ~4 items y habilitar scroll
-        binding.acCalle.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
+            // 🚀 Limitar la altura física del dropdown para mostrar ~4 items y habilitar scroll
+            binding.acCalle.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
+        }
 
         // 🚀 DISPARADOR MANUAL DEL DROPDOWN AL CLIC
         binding.acCalle.setOnClickListener {
@@ -209,8 +213,9 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
                 val textoIngresado = binding.acCalle.text.toString().trim()
 
                 if (textoIngresado.isNotEmpty()) {
+                    val calles = actaViewModel.callesStrings.value ?: emptyList()
                     // Verificamos si el texto exacto existe en la lista de calles oficiales
-                    val existeCalle = callesChivilcoy.any { calle ->
+                    val existeCalle = calles.any { calle ->
                         calle.equals(textoIngresado, ignoreCase = true)
                     }
 
@@ -224,7 +229,7 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
                         ).show()
                     } else {
                         // Si existe pero lo escribió con diferencias de mayúsculas, se corrige
-                        val calleOficial = callesChivilcoy.first { it.equals(textoIngresado, ignoreCase = true) }
+                        val calleOficial = calles.first { it.equals(textoIngresado, ignoreCase = true) }
                         binding.acCalle.setText(calleOficial)
                         binding.acCalle.error = null
                     }
@@ -393,11 +398,15 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
 
         val callback = object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
-                    // Si es inspección, volvemos a la hoja de ruta
-                    findNavController().navigate(R.id.hojaRutaFragment)
+                if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION && actaViewModel.idServer != null) {
+                    // Si es inspección remota, liberamos bloqueo y volvemos a la hoja de ruta
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        actaViewModel.liberarBloqueo()
+                        actaViewModel.resetearActa()
+                        findNavController().navigate(R.id.hojaRutaFragment)
+                    }
                 } else {
-                    // Si es tránsito, volvemos a la configuración de alcoholemia
+                    // Si es tránsito o nueva acta, comportamiento estándar
                     findNavController().popBackStack()
                 }
             }
@@ -603,9 +612,10 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
     }
 
     override fun onPause() {
-        // 🚀 Apagamos el GPS de forma segura verificando si fue inicializado previamente
-        if (::fusedLocationClient.isInitialized) {
-            fusedLocationClient.removeLocationUpdates(object : com.google.android.gms.location.LocationCallback() {})
+        // 🚀 Apagamos el GPS de forma segura usando la referencia guardada
+        if (::fusedLocationClient.isInitialized && locationCallback != null) {
+            fusedLocationClient.removeLocationUpdates(locationCallback!!)
+            locationCallback = null
         }
 
         openStreetMap?.onPause()
@@ -644,8 +654,9 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
                     com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, 2000
                 ).setMinUpdateIntervalMillis(1000).build()
 
-                fusedLocationClient.requestLocationUpdates(locationRequest, object : com.google.android.gms.location.LocationCallback() {
+                locationCallback = object : com.google.android.gms.location.LocationCallback() {
                     override fun onLocationResult(locationResult: com.google.android.gms.location.LocationResult) {
+                        if (_binding == null) return
                         val lastLoc = locationResult.lastLocation ?: return
 
                         // Ubicación encontrada tras la búsqueda activa
@@ -653,8 +664,11 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
 
                         // Apagamos el buscador para cuidar la batería
                         fusedLocationClient.removeLocationUpdates(this)
+                        locationCallback = null
                     }
-                }, android.os.Looper.getMainLooper())
+                }
+
+                fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback!!, android.os.Looper.getMainLooper())
             }
         }
     }
@@ -663,6 +677,8 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
      * Función auxiliar interna para no repetir las mismas 5 líneas de asignación
      */
     private fun aplicarUbicacionDetectada(lat: Double, lng: Double, mensajeEstado: String) {
+        if (_binding == null) return
+
         latitudActual = lat
         longitudActual = lng
 
@@ -678,6 +694,12 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        // 🚀 Limpieza total para evitar fugas y crashes en callbacks tardíos
+        if (::fusedLocationClient.isInitialized && locationCallback != null) {
+            fusedLocationClient.removeLocationUpdates(locationCallback!!)
+            locationCallback = null
+        }
+        openStreetMap = null
         _binding = null
     }
 
@@ -732,14 +754,15 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
 
     private fun dibujarEjidoEnMapa() {
         viewLifecycleOwner.lifecycleScope.launch {
+            if (_binding == null) return@launch
             val db = AppDatabase.getDatabase(requireContext())
-
-            // 1. Traemos la entidad desde Room
+            // ... (resto del código)
             val ejidoEntity = db.catalogoDao().obtenerEjidoUrbano()
             val coordenadas = ejidoEntity?.coordenadas ?: return@launch
 
             if (coordenadas.size >= 3) {
                 openStreetMap?.let { mapa ->
+                    if (_binding == null) return@let
                     // 2. Mapeamos la lista de Coordenada a GeoPoint de OSMDroid
                     val puntosGeo = coordenadas.map { GeoPoint(it.lat, it.lng) }
 
@@ -769,12 +792,13 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
         if (lat == 0.0 && lng == 0.0) return
 
         viewLifecycleOwner.lifecycleScope.launch {
+            if (_binding == null) return@launch
             // Obtenemos el ejido almacenado en la DB local
             val db = AppDatabase.getDatabase(requireContext())
-            val ejidoEntity = db.catalogoDao().obtenerEjidoUrbano() // O desde catalogoDao si lo tenés inyectado
+            val ejidoEntity = db.catalogoDao().obtenerEjidoUrbano()
             val coordenadas = ejidoEntity?.coordenadas ?: emptyList()
 
-            if (coordenadas.isNotEmpty()) {
+            if (coordenadas.isNotEmpty() && _binding != null) {
                 val estaDentro = GeoUtils.estaDentroDelEjido(lat, lng, coordenadas)
 
                 if (estaDentro) {

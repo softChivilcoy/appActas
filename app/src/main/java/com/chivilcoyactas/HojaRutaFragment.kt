@@ -23,6 +23,7 @@ import com.chivilcoyactas.net.RetrofitClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class HojaRutaFragment : Fragment() {
 
@@ -37,7 +38,6 @@ class HojaRutaFragment : Fragment() {
         override fun onAvailable(network: android.net.Network) {
             actualizarIconoConexion(true)
         }
-
         override fun onLost(network: android.net.Network) {
             actualizarIconoConexion(false)
         }
@@ -50,24 +50,19 @@ class HojaRutaFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
         (activity as? MainActivity)?.actualizarProgreso(0)
 
         adapter = HojaRutaAdapter(
             items = emptyList(),
-            onItemClick = { item -> descargarActaYContinuar(item, false) }
+            onItemClick = { item -> descargarActaYContinuar(item) }
         )
         binding.rvHojaRuta.layoutManager = LinearLayoutManager(requireContext())
         binding.rvHojaRuta.adapter = adapter
 
-        binding.btnActualizar.setOnClickListener {
-            actualizarLista()
+        binding.btnActualizar.setOnClickListener { actualizarLista() }
+        binding.btnVolver.setOnClickListener { 
+            findNavController().navigate(R.id.seleccionReparticionFragment)
         }
-
-        binding.btnVolver.setOnClickListener {
-            findNavController().popBackStack()
-        }
-
         binding.btnNuevaActa.setOnClickListener {
             actaViewModel.resetearActa()
             findNavController().navigate(R.id.action_hojaRuta_to_step1_ubicacion)
@@ -90,21 +85,13 @@ class HojaRutaFragment : Fragment() {
         lifecycleScope.launch {
             try {
                 val response = withContext(Dispatchers.IO) {
-                    // Volvemos al método original que "usabas siempre"
-                    if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
-                        RetrofitClient.apiService.obtenerActasPendientes(idInspector, idReparticion, "INSPECCION")
-                    }else{
-                        RetrofitClient.apiService.obtenerActasPendientes(idInspector, idReparticion, "TRANSITO")
-                    }
-
+                    val tipo = if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) "INSPECCION" else "TRANSITO"
+                    RetrofitClient.apiService.obtenerActasPendientes(idInspector, idReparticion, tipo)
                 }
                 if (response.isSuccessful) {
                     val borradores = response.body() ?: emptyList()
-                    
-                    // IMPORTANTE: Guardamos los borradores en la base de datos local
                     actaViewModel.procesarYGuardarBorradores(borradores)
-                    
-                    // Mapeamos los borradores al modelo de la UI (ItemHojaRuta)
+
                     val items = borradores.map { borrador ->
                         ItemHojaRuta(
                             id = borrador.idServer.toLong(),
@@ -119,7 +106,6 @@ class HojaRutaFragment : Fragment() {
                             borrador = borrador
                         )
                     }
-                    
                     adapter.updateData(items)
                     binding.tvEmptyState.isVisible = items.isEmpty()
                 } else {
@@ -134,225 +120,233 @@ class HojaRutaFragment : Fragment() {
         }
     }
 
-    private fun descargarActaYContinuar(item: ItemHojaRuta, esDerivacion: Boolean) {
+    private fun descargarActaYContinuar(item: ItemHojaRuta) {
         binding.progressBar.visibility = View.VISIBLE
         lifecycleScope.launch {
-            // Sincronizar (que básicamente es verificar si existe localmente)
-            val success = actaViewModel.sincronizarActaRemota(item.id)
-            
-            if (success) {
-                val db = AppDatabase.getDatabase(requireContext())
-                val actaCompleta = withContext(Dispatchers.IO) {
-                    // 1. Buscamos el idLocal usando el idServer (item.id)
-                    val idLocal = db.actaDao().buscarIdLocalPorServer(item.id)
-                    // 2. Si lo encontramos, obtenemos el objeto completo
-                    if (idLocal != null) db.actaDao().obtenerActaPorId(idLocal) else null
+            try {
+                val prefs = requireContext().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
+                val idInspector = prefs.getInt("INSPECTOR_ID", -1)
+
+                val lockResponse = withContext(Dispatchers.IO) {
+                    RetrofitClient.apiService.bloquearActa(item.id, idInspector)
                 }
 
-                binding.progressBar.visibility = View.GONE
+                if (!lockResponse.isSuccessful || lockResponse.body()?.success == false) {
+                    binding.progressBar.visibility = View.GONE
+                    val msj = lockResponse.body()?.message ?: "El acta está siendo editada por otro inspector."
+                    Toast.makeText(context, msj, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
 
-                if (actaCompleta != null) {
-                    val acta = actaCompleta.acta
-                    
-                    // Poblar ViewModel con los datos básicos del acta
-                    actaViewModel.currentActaId = acta.idLocal
-                    actaViewModel.esNuevaActa = false // 🚀 CLAVE: No es un acta nueva, es una edición/borrador
-                    
-                    // Lógica robusta para determinar el tipo de formulario
-                    actaViewModel.tipoFormulario = if (actaCompleta.vehiculo != null || actaCompleta.medidasPreventivas?.esSecuestroDerivado == true) {
-                        TipoFormulario.TRANSITO
-                    } else {
-                        TipoFormulario.INSPECCION
+                val success = actaViewModel.sincronizarActaRemota(item.id)
+                if (success) {
+                    val db = AppDatabase.getDatabase(requireContext())
+                    val actaCompleta = withContext(Dispatchers.IO) {
+                        val idLocal = db.actaDao().buscarIdLocalPorServer(item.id)
+                        if (idLocal != null) db.actaDao().obtenerActaPorId(idLocal) else null
                     }
-                    
-                    actaViewModel.serie = acta.serie
-                    actaViewModel.puntoEmisionId = acta.puntoEmisionId
-                    actaViewModel.anio = acta.anio
-                    actaViewModel.secuenciaActual = acta.secuencia
-                    actaViewModel.fecha = acta.fecha
-                    actaViewModel.hora = acta.hora
-                    actaViewModel.calle = acta.nombreCalle
-                    actaViewModel.altura = acta.alturaCalle
-                    actaViewModel.latitud = acta.latitud
-                    actaViewModel.longitud = acta.longitud
-                    actaViewModel.firmaInspectorPath = acta.firmaInspectorPath
-                    actaViewModel.firmaInspectorUrlRemota = acta.firmaInspectorUrlRemota
-                    actaViewModel.idServer = acta.idServer
-                    actaViewModel.nroActa = acta.nroActa
-                    actaViewModel.observaciones = acta.observaciones ?: ""
-                    actaViewModel.procTipoInmueble = acta.procTipoInmueble ?: "" // 🚀 Recuperar categorías desde ActaEntity
-                    actaViewModel.niegaDatos = -1
-                    actaViewModel.motivoDatos = ""
-                    actaViewModel.modoSecuestroDerivado = false
 
-                    // INFRACTORES
-                    val rolesSeleccionados = mutableListOf<String>()
-                    actaCompleta.infractores.forEach { inf ->
-                        actaViewModel.niegaDatos = inf.niegaDatos
-                        if (inf.niegaDatos == 0) {
-                            val p = PersonaVinculada(
-                                nombre = inf.nombreCompleto,
-                                dni = inf.dni,
-                                tieneLicencia = inf.tieneLicencia == 1,
-                                nroLicencia = inf.nroLicencia ?: "",
-                                calle = inf.calle,
-                                altura = inf.altura,
-                                provincia = inf.provincia,
-                                localidad = inf.localidad,
-                                cp = inf.cp,
-                                pais = inf.pais ?: "ARGENTINA",
-                                tipoVinculo = inf.vinculoLugar,
-                                firmaPath = inf.firmaPath,
-                                firmaUrlRemota = inf.firmaUrlRemota
-                            )
-                            inf.vinculoLugar?.let { rol ->
+                    if (actaCompleta != null) {
+                        val acta = actaCompleta.acta
+                        actaViewModel.idActaLocal = acta.idLocal
+                        actaViewModel.currentActaId = acta.idLocal
+                        actaViewModel.esNuevaActa = false
+
+                        actaViewModel.tipoFormulario = if (actaCompleta.vehiculo != null || actaCompleta.medidasPreventivas?.esSecuestroDerivado == true) {
+                            TipoFormulario.TRANSITO
+                        } else {
+                            TipoFormulario.INSPECCION
+                        }
+
+                        // Población de datos básicos
+                        actaViewModel.serie = acta.serie
+                        actaViewModel.puntoEmisionId = acta.puntoEmisionId
+                        actaViewModel.anio = acta.anio
+                        actaViewModel.secuenciaActual = acta.secuencia
+                        actaViewModel.fecha = acta.fecha
+                        actaViewModel.hora = acta.hora
+                        actaViewModel.calle = acta.nombreCalle
+                        actaViewModel.altura = acta.alturaCalle
+                        actaViewModel.latitud = acta.latitud
+                        actaViewModel.longitud = acta.longitud
+                        actaViewModel.firmaInspectorPath = acta.firmaInspectorPath
+                        actaViewModel.firmaInspectorUrlRemota = acta.firmaInspectorUrlRemota
+                        actaViewModel.idServer = acta.idServer
+                        actaViewModel.nroActa = acta.nroActa
+                        actaViewModel.observaciones = acta.observaciones ?: ""
+                        actaViewModel.procTipoInmueble = acta.procTipoInmueble ?: ""
+
+                        // Reset campos infractor
+                        actaViewModel.ApellidoNombreInfractor = ""
+                        actaViewModel.dniInfractor = ""
+                        actaViewModel.datosPersonasVinculadas.clear()
+
+                        // Infractores y Vinculados
+                        val rolesSeleccionados = mutableListOf<String>()
+                        actaCompleta.infractores.forEach { inf ->
+                            actaViewModel.niegaDatos = inf.niegaDatos
+                            if (inf.niegaDatos == 0) {
+                                val p = PersonaVinculada(
+                                    nombre = inf.nombreCompleto,
+                                    dni = inf.dni,
+                                    tieneLicencia = inf.tieneLicencia == 1,
+                                    nroLicencia = inf.nroLicencia ?: "",
+                                    calle = inf.calle,
+                                    altura = inf.altura,
+                                    provincia = inf.provincia,
+                                    localidad = inf.localidad,
+                                    cp = inf.cp,
+                                    pais = inf.pais ?: "ARGENTINA",
+                                    tipoVinculo = inf.vinculoLugar,
+                                    firmaPath = inf.firmaPath,
+                                    firmaUrlRemota = inf.firmaUrlRemota
+                                )
+                                val rol = inf.vinculoLugar ?: "Infractor"
+                                if (actaViewModel.ApellidoNombreInfractor.isEmpty() || rol.contains("Conductor", true) || rol.contains("Infractor", true)) {
+                                    actaViewModel.ApellidoNombreInfractor = inf.nombreCompleto
+                                    actaViewModel.dniInfractor = inf.dni
+                                    actaViewModel.calleInfractor = inf.calle
+                                    actaViewModel.alturaInfractor = inf.altura
+                                    actaViewModel.provinciaInfractor = inf.provincia
+                                    actaViewModel.localidadInfractor = inf.localidad
+                                    actaViewModel.cpInfractor = inf.cp
+                                    actaViewModel.nroLicencia = inf.nroLicencia ?: ""
+                                    actaViewModel.firmaInfractorPath = inf.firmaPath
+                                    actaViewModel.firmaInfractorUrlRemota = inf.firmaUrlRemota
+                                }
                                 actaViewModel.datosPersonasVinculadas[rol] = p
                                 rolesSeleccionados.add(rol)
                             }
+                        }
+                        actaViewModel.vinculoLugar = rolesSeleccionados.joinToString(", ")
+
+                        // Lógica por tipo de formulario
+                        if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
+                            actaCompleta.procedimiento?.let {
+                                actaViewModel.procMotivo = it.tipoInspeccion
+                                actaViewModel.procAccion = it.seProcedeA
+                                actaViewModel.procRefActa = it.nroReferenciaActa ?: ""
+                            }
+                            actaCompleta.comercio?.let {
+                                actaViewModel.procCheckComercio = true
+                                actaViewModel.comNombreFantasia = it.nombreComercio
+                                actaViewModel.comHabNumero = it.nroHabilitacionMunicipal ?: ""
+                                actaViewModel.comRubro = it.rubroComercio ?: ""
+                            }
+                            actaCompleta.catastro?.let {
+                                actaViewModel.procCheckInmueble = true
+                                actaViewModel.catCirc = it.ctCirc ?: ""
+                                actaViewModel.catSeccion = it.ctSecc ?: ""
+                                actaViewModel.catChacraNro = it.ctChaqNro ?: ""
+                                actaViewModel.catChacraLet = it.ctChaqLet ?: ""
+                                actaViewModel.catQuintaNro = it.ctQuinNro ?: ""
+                                actaViewModel.catQuintaLet = it.ctQuinLet ?: ""
+                                actaViewModel.catFraccionNro = it.ctFracNro ?: ""
+                                actaViewModel.catFraccionLet = it.ctFracLetra ?: ""
+                                actaViewModel.catManzanaNro = it.ctMzNro ?: ""
+                                actaViewModel.catManzanaLet = it.ctMzLet ?: ""
+                                actaViewModel.catParcelaNro = it.ctParcNro ?: ""
+                                actaViewModel.catParcelaLet = it.ctParcLet ?: ""
+                                actaViewModel.catSubparcelaNro = it.ctSubParc ?: ""
+                                actaViewModel.catUF = it.ctUf ?: ""
+                                actaViewModel.catPartidaMunicipal = it.partidaMunicipal ?: ""
+                            }
                         } else {
-                            // Mapeo de motivoDatos para Inspección si fuera necesario
-                            if (inf.motivoNiega != null && actaViewModel.motivoDatos.isEmpty()) {
-                                actaViewModel.motivoDatos = inf.motivoNiega
+                            actaCompleta.vehiculo?.let {
+                                actaViewModel.dominio = it.dominio
+                                actaViewModel.marca = it.marca
+                                actaViewModel.idMarcaSeleccionada = it.idMarca
+                                actaViewModel.modelo = it.modelo
+                                actaViewModel.idModeloSeleccionado = it.idModelo
+                                actaViewModel.tipoVehiculo = it.tipoVehiculo ?: ""
+                                actaViewModel.idTipoVehiculoSeleccionado = it.idTipoVehiculo
+                            }
+                            actaCompleta.alcoholemia?.let {
+                                actaViewModel.hacerTestAlcoholemia = true
+                                actaViewModel.ftResultado = it.resultadoAlcoholemia
+                                actaViewModel.alcoMarca = it.marcaAlcoholimetro
+                                actaViewModel.alcoModelo = it.modeloAlcoholimetro
+                                actaViewModel.alcoSerie = it.nroSerieAlcoholimetro
+                                actaViewModel.alcoAprobacion = it.codAprobacionAlcoholimetro
+                                actaViewModel.seNegoControl = it.seNegoControl
+                            }
+
+                            // Medidas Preventivas y Secuestro
+                            actaCompleta.medidasPreventivas?.let { m ->
+                                actaViewModel.retencionVehiculo = m.retencionVehiculo
+                                actaViewModel.retencionLicencia = m.retencionLicencia
+                                actaViewModel.idDepositoSeleccionado = m.idDeposito
+                                actaViewModel.nombreDepositoSeleccionado = m.nombreDeposito
+                                actaViewModel.modoSecuestroDerivado = m.esSecuestroDerivado
+                                actaViewModel.observacionesPericia = m.observacionesPericia
                             }
                         }
-                    }
-                    actaViewModel.vinculoLugar = rolesSeleccionados.joinToString(", ")
 
-                    // Restaurar Procedimiento / Comercio / Catastro
-                    if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
-                        actaCompleta.procedimiento?.let { proc ->
-                            actaViewModel.procMotivo = proc.tipoInspeccion
-                            actaViewModel.procAccion = proc.seProcedeA
-                            actaViewModel.procRefActa = proc.nroReferenciaActa ?: ""
+                        // Faltas
+                        actaViewModel.listaFaltasSeleccionadas.clear()
+                        actaCompleta.faltas.forEach { f ->
+                            actaViewModel.listaFaltasSeleccionadas.add(Infraccion(0, f.codigoFalta, f.descripcion ?: ""))
                         }
-                        actaCompleta.comercio?.let { com ->
-                            actaViewModel.procCheckComercio = true
-                            actaViewModel.comNombreFantasia = com.nombreComercio
-                            actaViewModel.comHabNumero = com.nroHabilitacionMunicipal ?: ""
-                            actaViewModel.comRubro = com.rubroComercio
-                        }
-                        actaCompleta.catastro?.let { cat ->
-                            actaViewModel.procCheckInmueble = true
-                            actaViewModel.catCirc = cat.ctCirc ?: ""
-                            actaViewModel.catSeccion = cat.ctSecc ?: ""
-                            actaViewModel.catChacraNro = cat.ctChaqNro ?: ""
-                            actaViewModel.catQuintaNro = cat.ctQuinNro ?: ""
-                            actaViewModel.catManzanaNro = cat.ctMzNro ?: ""
-                            actaViewModel.catParcelaNro = cat.ctParcNro ?: ""
-                            actaViewModel.catSubparcelaNro = cat.ctSubParc ?: ""
-                            actaViewModel.catUF = cat.ctUf ?: ""
-                            actaViewModel.catPartidaMunicipal = cat.partidaMunicipal ?: ""
-                        }
-                        
-
-
+                        actaViewModel.ftObservaciones = acta.detalleFalta ?: ""
 
 
                         
-                    } else {
-                        // Modo TRANSITO
-
-                        // Restaurar Vehículo
-                        actaCompleta.vehiculo?.let { v ->
-                            actaViewModel.dominio = v.dominio
-                            actaViewModel.marca = v.marca
-                            actaViewModel.idMarcaSeleccionada = v.idMarca
-                            actaViewModel.modelo = v.modelo
-                            actaViewModel.idModeloSeleccionado = v.idModelo
-                            actaViewModel.tipoVehiculo = v.tipoVehiculo
-                            actaViewModel.idTipoVehiculoSeleccionado = v.idTipoVehiculo
+                        actaViewModel.inventarioDinamico.clear()
+                        actaCompleta.secuestros.forEach { s ->
+                            actaViewModel.inventarioDinamico[s.codigoClave] = s.valor ?: ""
                         }
 
-                        // Restaurar Alcoholemia
-                        actaCompleta.alcoholemia?.let { a ->
-                            actaViewModel.hacerTestAlcoholemia = true
-                            actaViewModel.ftResultado = a.resultadoAlcoholemia
-                            actaViewModel.seNegoControl = a.seNegoControl
-                            actaViewModel.alcoMarca = a.marcaAlcoholimetro
-                            actaViewModel.alcoModelo = a.modeloAlcoholimetro
-                            actaViewModel.alcoSerie = a.nroSerieAlcoholimetro
-                            actaViewModel.alcoholimetroId = a.alcoholimetroId
-                        }
-                        
-                        // Restaurar Medidas Preventivas
-                        actaCompleta.medidasPreventivas?.let { m ->
-                            actaViewModel.retencionVehiculo = m.retencionVehiculo
-                            actaViewModel.retencionLicencia = m.retencionLicencia
-                            actaViewModel.idDepositoSeleccionado = m.idDeposito
-                            actaViewModel.nombreDepositoSeleccionado = m.nombreDeposito
-                            actaViewModel.modoSecuestroDerivado = m.esSecuestroDerivado
-                        }
-                    }
-
-                    // Restaurar Faltas
-                    actaViewModel.listaFaltasSeleccionadas.clear()
-                    actaCompleta.faltas.forEach { f ->
-                        actaViewModel.listaFaltasSeleccionadas.add(
-                            Infraccion(id = f.codigoFalta.toIntOrNull() ?: 0, codigo = f.codigoFalta, nombre = f.descripcion)
-                        )
-                    }
-                    // Recuperar observaciones de la cabecera (detalleFalta)
-                    actaViewModel.ftObservaciones = acta.detalleFalta ?: ""
-
-                    // Restaurar Fotos
-                    val fotosRecuperadas = mutableListOf<FotoItem>()
-                    actaCompleta.multimedia.forEach { m ->
-                        if (!m.rutaArchivo.isNullOrEmpty()) {
-                            val file = java.io.File(m.rutaArchivo)
-                            if (file.exists()) {
-                                BitmapFactory.decodeFile(file.absolutePath)?.let { 
-                                    fotosRecuperadas.add(FotoItem(it, m.rutaArchivo, m.urlRemota)) 
-                                }
-                            } else {
-                                fotosRecuperadas.add(FotoItem(Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888), null, m.urlRemota))
-                            }
-                        } else if (!m.urlRemota.isNullOrEmpty()) {
-                             fotosRecuperadas.add(FotoItem(Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888), null, m.urlRemota))
-                        }
-                    }
-                    actaViewModel.setListaFotosCompletas(fotosRecuperadas)
-
-                    // Testigos
-                    actaCompleta.testigos.forEachIndexed { index, t ->
-                        when (index) {
-                            0 -> {
+                        // Testigos
+                        actaCompleta.testigos.forEachIndexed { index, t ->
+                            if (index == 0) {
                                 actaViewModel.Testigo1Nombre = t.nombreOriginal
                                 actaViewModel.Testigo1Dni = t.dniOriginal
                                 actaViewModel.Testigo1Calle = t.calleOriginal ?: ""
                                 actaViewModel.Testigo1CalleNro = t.alturaCalle ?: ""
-                                actaViewModel.Testigo1Provincia = t.provinciaOriginal
-                                actaViewModel.Testigo1Localidad = t.localidadOriginal
-                                actaViewModel.Testigo1Cp = t.cpOriginal
-                                actaViewModel.Testigo1FirmaPath = t.firmaPath ?: ""
-                            }
-                            1 -> {
+                                actaViewModel.Testigo1Localidad = t.localidadOriginal ?: ""
+                                actaViewModel.Testigo1Provincia = t.provinciaOriginal ?: ""
+                                actaViewModel.Testigo1Pais = t.paisOriginal ?: "ARGENTINA"
+                                actaViewModel.Testigo1FirmaPath = t.firmaPath
+                                actaViewModel.Testigo1FirmaUrlRemota = t.firmaUrlRemota
+                            } else if (index == 1) {
                                 actaViewModel.Testigo2Nombre = t.nombreOriginal
                                 actaViewModel.Testigo2Dni = t.dniOriginal
                                 actaViewModel.Testigo2Calle = t.calleOriginal ?: ""
                                 actaViewModel.Testigo2CalleNro = t.alturaCalle ?: ""
-                                actaViewModel.Testigo2Provincia = t.provinciaOriginal
-                                actaViewModel.Testigo2Localidad = t.localidadOriginal
-                                actaViewModel.Testigo2Cp = t.cpOriginal
-                                actaViewModel.Testigo2FirmaPath = t.firmaPath ?: ""
+                                actaViewModel.Testigo2Localidad = t.localidadOriginal ?: ""
+                                actaViewModel.Testigo2Provincia = t.provinciaOriginal ?: ""
+                                actaViewModel.Testigo2Pais = t.paisOriginal ?: "ARGENTINA"
+                                actaViewModel.Testigo2FirmaPath = t.firmaPath
+                                actaViewModel.Testigo2FirmaUrlRemota = t.firmaUrlRemota
                             }
                         }
-                    }
 
-                    // Iniciar descarga asíncrona de archivos
-                    actaViewModel.descargarArchivosSiFaltan(item.id)
+                        actaViewModel.descargarArchivosSiFaltan(acta.idLocal)
 
-                    // Navegación final
-                    if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO && actaViewModel.modoSecuestroDerivado) {
-                        findNavController().navigate(R.id.action_hojaRuta_to_secuestro)
-                    } else {
-                        findNavController().navigate(R.id.action_hojaRuta_to_step1_ubicacion)
+                        if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO) {
+                            // 🚀 Las actas de tránsito remotas siempre inician en el inventario de secuestro
+                            findNavController().navigate(R.id.action_hojaRuta_to_secuestro)
+                        } else {
+                            // 🚀 Las inspecciones remotas inician en ubicación
+                            findNavController().navigate(R.id.action_hojaRuta_to_step1_ubicacion)
+                        }
                     }
-                } else {
-                    Toast.makeText(context, "No se encontró el acta localmente", Toast.LENGTH_SHORT).show()
                 }
-            } else {
+            } catch (e: Exception) {
+                Log.e("HojaRuta", "Error en descarga: ${e.message}")
+                Toast.makeText(context, "Error al procesar el acta", Toast.LENGTH_SHORT).show()
+            } finally {
                 binding.progressBar.visibility = View.GONE
-                Toast.makeText(context, "Error al sincronizar acta remota", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun actualizarIconoConexion(conectado: Boolean) {
+        lifecycleScope.launch(Dispatchers.Main) {
+            _binding?.let { b ->
+                val ivOffline = b.root.findViewById<View>(R.id.ivOfflineStatus)
+                ivOffline?.visibility = if (conectado) View.GONE else View.VISIBLE
+                b.btnActualizar.isEnabled = conectado
             }
         }
     }
@@ -369,16 +363,8 @@ class HojaRutaFragment : Fragment() {
         try { connectivityManager?.unregisterNetworkCallback(networkCallback) } catch (e: Exception) {}
     }
 
-    private fun actualizarIconoConexion(conectado: Boolean) {
-        lifecycleScope.launch(Dispatchers.Main) {
-            _binding?.let { b ->
-                // Usamos findViewById para evitar errores de referencia no resuelta en el binding
-                val ivOffline = b.root.findViewById<View>(R.id.ivOfflineStatus)
-                ivOffline?.visibility = if (conectado) View.GONE else View.VISIBLE
-                b.btnActualizar.isEnabled = conectado
-            }
-        }
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
-
-    override fun onDestroyView() { super.onDestroyView(); _binding = null }
 }

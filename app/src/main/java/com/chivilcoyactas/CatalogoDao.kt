@@ -199,6 +199,9 @@ interface CatalogoDao {
     @Query("SELECT * FROM local_tipo_provincias WHERE paisId = :paisId ORDER BY nombre ASC")
     suspend fun obtenerProvinciasPorPais(paisId: Int): List<TipoProvinciaEntity>
 
+    @Query("SELECT * FROM local_tipo_localidades ORDER BY nombre ASC")
+    suspend fun obtenerTodasLasLocalidades(): List<TipoLocalidadEntity>
+
     @Query("SELECT * FROM local_paises ORDER BY nombre ASC")
     suspend fun obtenerPaises(): List<PaisEntity>
 
