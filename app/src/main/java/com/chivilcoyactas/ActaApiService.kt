@@ -28,7 +28,9 @@ interface ActaApiService {
     ): Response<SincronizacionResponse>
 
     @GET("api/catalogos")
-    suspend fun obtenerCatalogosMaestros(): Response<CatalogosMaestrosResponse>
+    suspend fun obtenerCatalogosMaestros(
+        @Query("reparticion_id") reparticionId: Int? = null
+    ): Response<CatalogosMaestrosResponse>
 
     @GET("api/pendientes")
     suspend fun obtenerActasPendientes(

@@ -26,9 +26,13 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.chivilcoyactas.net.SincronizacionWorker
+import com.chivilcoyactas.utils.GestionArchivosHelper.borrarArchivoFisico
 import java.io.File
 import java.util.Calendar
 import android.util.Log
+import android.animation.ObjectAnimator
+import android.view.animation.LinearInterpolator
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkRequest
@@ -47,9 +51,11 @@ class FirmaFragment : Fragment() {
     private var personaActual: PersonaVinculada? = null
     private var testigoIndexActual: Int = 0
     private var claveVinculoActual: String? = null
+    private var currentAnimator: ObjectAnimator? = null
 
     private val handlerLongPress = android.os.Handler(android.os.Looper.getMainLooper())
     private val runnableFinalizar = Runnable { finalizarProceso() }
+    private val runnableIrAFirmar = Runnable { ejecutarIrAFirmar() }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentFirmaBinding.inflate(inflater, container, false)
@@ -95,45 +101,22 @@ class FirmaFragment : Fragment() {
             generarBotonesDinamicos()
         }
 
-        // 3. Botón Finalizar Acta (El que guarda todo el acta y sale)
-        binding.btnIrAFirmar.setOnClickListener {
-            val seNiega = binding.checkSeNiegaAFirmar.isChecked
-
-            // 1. Validar Inspector (SIEMPRE REQUERIDO: manual, perfil o remota)
-            val tieneFirmaInspector = !actaViewModel.firmaInspectorPath.isNullOrEmpty() ||
-                                      !actaViewModel.firmaInspectorBase64.isNullOrEmpty() ||
-                                      !actaViewModel.firmaInspectorUrlRemota.isNullOrEmpty()
-            
-            if (!tieneFirmaInspector) {
-                Toast.makeText(requireContext(), "Falta firma del Inspector (Verifique perfil o firme manualmente).", Toast.LENGTH_LONG).show()
-                return@setOnClickListener
-            }
-
-            // 2. Validar Testigos e Infractores (Solo si NO se niega)
-            if (!seNiega) {
-                // Testigo 1
-                if (!actaViewModel.Testigo1Nombre.isNullOrBlank() && actaViewModel.Testigo1FirmaPath.isNullOrEmpty() && actaViewModel.Testigo1FirmaUrlRemota.isNullOrEmpty()) {
-                    Toast.makeText(requireContext(), "Falta firma de Testigo 1: ${actaViewModel.Testigo1Nombre}", Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
+        // 3. Botón Finalizar Acta (El que guarda todo el acta y sale con presión de 2 segundos)
+        binding.btnIrAFirmar.setOnTouchListener { v, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    iniciarAnimacionProgreso(binding.progressIrAFirmar)
+                    handlerLongPress.postDelayed(runnableIrAFirmar, TIEMPO_PRESION)
+                    Toast.makeText(requireContext(), "Mantenga presionado para finalizar", Toast.LENGTH_SHORT).show()
                 }
-                // Testigo 2
-                if (!actaViewModel.Testigo2Nombre.isNullOrBlank() && actaViewModel.Testigo2FirmaPath.isNullOrEmpty() && actaViewModel.Testigo2FirmaUrlRemota.isNullOrEmpty()) {
-                    Toast.makeText(requireContext(), "Falta firma de Testigo 2: ${actaViewModel.Testigo2Nombre}", Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
-                }
-                // Infractores / Vinculados (Todos los que están en la lista)
-                val infractorSinFirma = actaViewModel.listaInfractores.find { it.firmaPath.isNullOrEmpty() && it.firmaUrlRemota.isNullOrEmpty() }
-                if (infractorSinFirma != null) {
-                    Toast.makeText(requireContext(), "Falta firma de: ${infractorSinFirma.nombre}", Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    cancelarAnimacionProgreso(binding.progressIrAFirmar)
+                    handlerLongPress.removeCallbacks(runnableIrAFirmar)
                 }
             }
-
-            if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
-                mostrarDialogoEstadoInspeccion()
-            } else {
-                guardarYTerminar("ENVIADA")
-            }
+            true
         }
 
         binding.checkSeNiegaAFirmar.setOnCheckedChangeListener { _, isChecked ->
@@ -175,6 +158,7 @@ class FirmaFragment : Fragment() {
                 when (event.action) {
                     android.view.MotionEvent.ACTION_DOWN -> {
                         v.isPressed = true
+                        iniciarAnimacionProgreso(binding.progressFinalizarFirma)
                         handlerLongPress.postDelayed(runnableFinalizar, TIEMPO_PRESION)
 
                         // Feedback visual y táctil inicial
@@ -182,6 +166,7 @@ class FirmaFragment : Fragment() {
                     }
                     android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                         v.isPressed = false
+                        cancelarAnimacionProgreso(binding.progressFinalizarFirma)
                         handlerLongPress.removeCallbacks(runnableFinalizar)
                     }
                 }
@@ -202,6 +187,24 @@ class FirmaFragment : Fragment() {
                 }
             }
         })
+    }
+
+    private fun iniciarAnimacionProgreso(progressBar: LinearProgressIndicator) {
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 0
+        
+        currentAnimator = ObjectAnimator.ofInt(progressBar, "progress", 0, 100).apply {
+            duration = TIEMPO_PRESION
+            interpolator = LinearInterpolator()
+            start()
+        }
+    }
+
+    private fun cancelarAnimacionProgreso(progressBar: LinearProgressIndicator) {
+        currentAnimator?.cancel()
+        currentAnimator = null
+        progressBar.progress = 0
+        progressBar.visibility = View.INVISIBLE
     }
 
     private fun generarBotonesDinamicos() {
@@ -244,6 +247,33 @@ class FirmaFragment : Fragment() {
         }
 
         agregarFilaFirma(textoBoton, "INSPECTOR", yaEstaFirmado)
+
+        // 4. Firma del Perito (Solo si es Tránsito y el perito es diferente al inspector)
+        if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO && !actaViewModel.peritoVerificador.isNullOrBlank()) {
+            val peritoSeleccionado = actaViewModel.peritoVerificador?.trim()?.uppercase()
+            val inspectorLogueado = nombreIns?.trim()?.uppercase()
+            
+            // Si el perito es diferente al inspector que inició sesión, requerimos su firma
+            if (peritoSeleccionado != inspectorLogueado) {
+                val yaFirmadoPerito = !actaViewModel.firmaPeritoPath.isNullOrEmpty() || !actaViewModel.firmaPeritoUrlRemota.isNullOrEmpty()
+                val nombrePeritoDisplay = actaViewModel.peritoNombreManual ?: actaViewModel.peritoVerificador ?: "Perito"
+                agregarFilaFirma("Firma Perito: $nombrePeritoDisplay", "PERITO", yaFirmadoPerito)
+            } else {
+                // 🚀 REFUERZO: Si el perito es el mismo inspector, limpiamos cualquier firma de perito residual
+                if (!actaViewModel.firmaPeritoPath.isNullOrEmpty()) {
+                    borrarArchivoFisico(actaViewModel.firmaPeritoPath)
+                    actaViewModel.firmaPeritoPath = null
+                    actaViewModel.firmaPeritoBase64 = null
+                    actaViewModel.firmaPeritoUrlRemota = null
+                }
+            }
+        } else {
+            // Limpiar si no es tránsito o no hay perito
+            if (!actaViewModel.firmaPeritoPath.isNullOrEmpty()) {
+                borrarArchivoFisico(actaViewModel.firmaPeritoPath)
+                actaViewModel.firmaPeritoPath = null
+            }
+        }
     }
 
     private fun agregarFilaFirma(texto: String, tag: String, yaFirmado: Boolean) {
@@ -366,7 +396,7 @@ class FirmaFragment : Fragment() {
         }
     }
 
-    private fun borrarArchivoFisico(path: String?) {
+    /* private fun borrarArchivoFisico(path: String?) {
         if (path.isNullOrEmpty()) return
         try {
             val file = java.io.File(path)
@@ -377,7 +407,7 @@ class FirmaFragment : Fragment() {
         } catch (e: Exception) {
             android.util.Log.e("FIRMA_DELETE", "Error al borrar archivo físico: ${e.message}")
         }
-    }
+    } */
 
     private fun procesarSeleccionFirma(tag: String) {
         when {
@@ -397,7 +427,13 @@ class FirmaFragment : Fragment() {
                 esFirmaTestigo = false
                 personaActual = null
                 claveVinculoActual = "INSPECTOR"
-                prepararModoFirma(false, true)
+                prepararModoFirma(false, true, false)
+            }
+            tag == "PERITO" -> {
+                esFirmaTestigo = false
+                personaActual = null
+                claveVinculoActual = "PERITO"
+                prepararModoFirma(false, false, true)
             }
             tag.startsWith("VINCULO_") -> {
                 esFirmaTestigo = false
@@ -411,15 +447,16 @@ class FirmaFragment : Fragment() {
                 }
                 
                 testigoIndexActual = 0
-                prepararModoFirma(false, false)
+                prepararModoFirma(false, false, false)
             }
         }
     }
 
-    private fun prepararModoFirma(esTestigo: Boolean, esInspector: Boolean) {
+    private fun prepararModoFirma(esTestigo: Boolean, esInspector: Boolean, esPerito: Boolean = false) {
         val titulo = when {
             esTestigo -> "FIRMA DE TESTIGO"
             esInspector -> "FIRMA DEL INSPECTOR"
+            esPerito -> "FIRMA DEL PERITO"
             else -> "FIRMA DE VÍNCULO"
         }
         val nombre = when {
@@ -430,6 +467,7 @@ class FirmaFragment : Fragment() {
                 val prefs = requireContext().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
                 prefs.getString("INSPECTOR_NOMBRE", "Inspector")
             }
+            esPerito -> actaViewModel.peritoNombreManual ?: actaViewModel.peritoVerificador ?: "Perito"
             else -> personaActual?.nombre ?: "Desconocido"
         }
 
@@ -452,6 +490,60 @@ class FirmaFragment : Fragment() {
         binding.layoutModoFirma.visibility = View.VISIBLE
         binding.signaturePad.clear()
         habilitarBotonFinalizar(false)
+    }
+
+    private fun ejecutarIrAFirmar() {
+        val seNiega = binding.checkSeNiegaAFirmar.isChecked
+
+        // 1. Validar Inspector (SIEMPRE REQUERIDO: manual, perfil o remota)
+        val tieneFirmaInspector = !actaViewModel.firmaInspectorPath.isNullOrEmpty() ||
+                !actaViewModel.firmaInspectorBase64.isNullOrEmpty() ||
+                !actaViewModel.firmaInspectorUrlRemota.isNullOrEmpty()
+
+        if (!tieneFirmaInspector) {
+            return
+        }
+
+        // 1.5. Validar Perito (Si aplica)
+        val prefs = requireContext().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
+        val nombreIns = prefs.getString("INSPECTOR_NOMBRE", "Inspector")
+        if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO && !actaViewModel.peritoVerificador.isNullOrBlank()) {
+             val peritoSeleccionado = actaViewModel.peritoVerificador?.trim()?.uppercase()
+             val inspectorLogueado = nombreIns?.trim()?.uppercase()
+             if (peritoSeleccionado != inspectorLogueado) {
+                 val tieneFirmaPerito = !actaViewModel.firmaPeritoPath.isNullOrEmpty() || !actaViewModel.firmaPeritoUrlRemota.isNullOrEmpty()
+                 if (!tieneFirmaPerito) {
+                     Toast.makeText(requireContext(), "Falta firma del Perito.", Toast.LENGTH_LONG).show()
+                     return
+                 }
+             }
+        }
+
+        // 2. Validar Testigos e Infractores (Solo si NO se niega)
+        if (!seNiega) {
+            // Testigo 1
+            if (!actaViewModel.Testigo1Nombre.isNullOrBlank() && actaViewModel.Testigo1FirmaPath.isNullOrEmpty() && actaViewModel.Testigo1FirmaUrlRemota.isNullOrEmpty()) {
+                Toast.makeText(requireContext(), "Falta firma de Testigo 1: ${actaViewModel.Testigo1Nombre}", Toast.LENGTH_LONG).show()
+                return
+            }
+            // Testigo 2
+            if (!actaViewModel.Testigo2Nombre.isNullOrBlank() && actaViewModel.Testigo2FirmaPath.isNullOrEmpty() && actaViewModel.Testigo2FirmaUrlRemota.isNullOrEmpty()) {
+                Toast.makeText(requireContext(), "Falta firma de Testigo 2: ${actaViewModel.Testigo2Nombre}", Toast.LENGTH_LONG).show()
+                return
+            }
+            // Infractores / Vinculados (Todos los que están en la lista)
+            val infractorSinFirma = actaViewModel.listaInfractores.find { it.firmaPath.isNullOrEmpty() && it.firmaUrlRemota.isNullOrEmpty() }
+            if (infractorSinFirma != null) {
+                Toast.makeText(requireContext(), "Falta firma de: ${infractorSinFirma.nombre}", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+
+        if (actaViewModel.tipoFormulario == TipoFormulario.INSPECCION) {
+            mostrarDialogoEstadoInspeccion()
+        } else {
+            guardarYTerminar("ENVIADA")
+        }
     }
 
     private fun finalizarProceso() {
@@ -480,6 +572,10 @@ class FirmaFragment : Fragment() {
             borrarArchivoFisico(actaViewModel.firmaInspectorPath)
             actaViewModel.firmaInspectorPath = ruta
             actaViewModel.firmaInspectorUrlRemota = null
+        } else if (claveVinculoActual == "PERITO") {
+            borrarArchivoFisico(actaViewModel.firmaPeritoPath)
+            actaViewModel.firmaPeritoPath = ruta
+            actaViewModel.firmaPeritoUrlRemota = null
         } else {
             val claveAComparar = claveVinculoActual ?: ""
 
@@ -551,7 +647,7 @@ class FirmaFragment : Fragment() {
 
     private fun guardarYTerminar(estadoActa: String) {
         val loadingDialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-            .setMessage(if (estadoActa == "BORRADOR") "Guardando borrador..." else "Guardando acta...")
+            .setMessage(if (estadoActa == "BORRADOR") "Guardando borrador..." else "Procesando firmas e imágenes...")
             .setCancelable(false)
             .create()
 

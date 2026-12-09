@@ -11,6 +11,7 @@ data class CatalogosMaestrosResponse(
     @SerializedName("tipo_marcas") val tipoMarcas: List<TipoMarcaDto>,
     @SerializedName("tipo_modelos") val tipoModelos: List<TipoModeloDto>,
     @SerializedName("tipo_provincias") val tipoProvincias: List<TipoProvinciaDto>,
+    @SerializedName("tipo_partidos") val tipoPartidos: List<TipoPartidoDto>?,
     @SerializedName("paises") val paises: List<PaisDto>?,
     @SerializedName("tipo_localidades") val tipoLocalidades: List<TipoLocalidadDto>,
     @SerializedName("tipo_cpostal") val tipoCpostal: List<TipoCpostaldDto>,
@@ -29,8 +30,9 @@ data class CatalogosMaestrosResponse(
 data class InspectorDto(
     @SerializedName("id") val id: Int,
     @SerializedName("legajo") val legajo: String?,
-    @SerializedName("nombre") val nombre: String,
-    @SerializedName("apellido") val apellido: String,
+    @SerializedName("nombre") val nombre: String?,
+    @SerializedName("apellido") val apellido: String?,
+    @SerializedName("nombre_completo") val nombreCompleto: String?,
     @SerializedName("reparticion_id") val reparticionId: Int?
 )
 
@@ -82,6 +84,12 @@ data class TipoProvinciaDto(
     @SerializedName("pais_id") val idPais: Int? // 👈 Agregado para soportar relación con paises
 )
 
+data class TipoPartidoDto(
+    @SerializedName("id") val id: Int,
+    @SerializedName("nombre") val nombre: String,
+    @SerializedName("provincia_id") val idProvincia: Int
+)
+
 data class PaisDto(
     @SerializedName("id") val id: Int,
     @SerializedName("nombre") val nombre: String
@@ -90,7 +98,8 @@ data class PaisDto(
 data class TipoLocalidadDto(
     @SerializedName("id") val id: Int,
     @SerializedName("nombre") val nombre: String,
-    @SerializedName("provincia_id") val idProvincia: Int // 👈 Mapea 'provincia_id'
+    @SerializedName("provincia_id") val idProvincia: Int, // 👈 Mapea 'provincia_id'
+    @SerializedName("partido_id") val idPartido: Int? // 👈 Agregado
 )
 
 data class TipoCpostaldDto(

@@ -18,6 +18,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.core.widget.doOnTextChanged
 import com.chivilcoyactas.databinding.FragmentHojaRutaBinding
 import com.chivilcoyactas.net.RetrofitClient
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,13 @@ class HojaRutaFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         (activity as? MainActivity)?.actualizarProgreso(0)
 
+        // 🚀 Ajustar título según el tipo de formulario
+        if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO) {
+            binding.tvTituloHoja.text = "Secuestros Pendientes"
+        } else {
+            binding.tvTituloHoja.text = "HOJA DE RUTA"
+        }
+
         adapter = HojaRutaAdapter(
             items = emptyList(),
             onItemClick = { item -> descargarActaYContinuar(item) }
@@ -59,16 +67,28 @@ class HojaRutaFragment : Fragment() {
         binding.rvHojaRuta.layoutManager = LinearLayoutManager(requireContext())
         binding.rvHojaRuta.adapter = adapter
 
-        binding.btnActualizar.setOnClickListener { actualizarLista() }
+        // 🚀 Configurar el Filtro de Búsqueda
+        binding.etBuscar.doOnTextChanged { text, _, _, _ ->
+            adapter.filtrar(text.toString())
+        }
+
+        binding.btnActualizar.setOnClickListener { 
+            binding.etBuscar.text?.clear()
+            actualizarLista()
+        }
+
         binding.btnVolver.setOnClickListener { 
             findNavController().navigate(R.id.seleccionReparticionFragment)
         }
-        binding.btnNuevaActa.setOnClickListener {
+
+        binding.fabNuevaActa.setOnClickListener {
             actaViewModel.resetearActa()
             findNavController().navigate(R.id.action_hojaRuta_to_step1_ubicacion)
         }
 
-        actualizarLista()
+        lifecycleScope.launch {
+            actualizarLista()
+        }
     }
 
     private fun actualizarLista() {
@@ -100,6 +120,7 @@ class HojaRutaFragment : Fragment() {
                             altura = borrador.alturaCalle,
                             motivo = borrador.detalleFalta,
                             infractorNombre = borrador.vinculados.firstOrNull()?.nombre,
+                            dominio = borrador.vehiculo?.firstOrNull()?.dominio,
                             fecha = borrador.fecha,
                             estadoTexto = borrador.estado ?: "BORRADOR",
                             origen = TipoOrigenItem.REMOTO_BORRADOR,
@@ -113,9 +134,11 @@ class HojaRutaFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 Log.e("HojaRuta", "Error: ${e.message}")
-                Toast.makeText(context, "Error de conexión", Toast.LENGTH_SHORT).show()
+                if (isAdded) {
+                    Toast.makeText(context, "Error de conexión", Toast.LENGTH_SHORT).show()
+                }
             } finally {
-                binding.progressBar.visibility = View.GONE
+                _binding?.progressBar?.visibility = View.GONE
             }
         }
     }
@@ -227,6 +250,15 @@ class HojaRutaFragment : Fragment() {
                                 actaViewModel.procAccion = it.seProcedeA
                                 actaViewModel.procRefActa = it.nroReferenciaActa ?: ""
                             }
+
+                            // 🚀 IMPORTANTE: Sincronizar categorías para que ProcedimientoFragment las vea
+                            actaViewModel.categoriasSeleccionadas.clear()
+                            val inmuebleStr = acta.procTipoInmueble ?: ""
+                            if (inmuebleStr.isNotEmpty()) {
+                                val lista = inmuebleStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                actaViewModel.categoriasSeleccionadas.addAll(lista)
+                            }
+
                             actaCompleta.comercio?.let {
                                 actaViewModel.procCheckComercio = true
                                 actaViewModel.comNombreFantasia = it.nombreComercio
@@ -342,10 +374,9 @@ class HojaRutaFragment : Fragment() {
     }
 
     private fun actualizarIconoConexion(conectado: Boolean) {
-        lifecycleScope.launch(Dispatchers.Main) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
             _binding?.let { b ->
-                val ivOffline = b.root.findViewById<View>(R.id.ivOfflineStatus)
-                ivOffline?.visibility = if (conectado) View.GONE else View.VISIBLE
+                b.ivOfflineStatus.visibility = if (conectado) View.GONE else View.VISIBLE
                 b.btnActualizar.isEnabled = conectado
             }
         }

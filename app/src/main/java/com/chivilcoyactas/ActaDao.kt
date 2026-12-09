@@ -61,7 +61,7 @@ interface ActaDao {
     suspend fun obtenerActaPorId(id: Long): ActaCompleta?
 
     @Transaction
-    @Query("SELECT * FROM actas WHERE estadoEnvio IN ('PENDIENTE', 'ENVIADA', 'BORRADOR')")
+    @Query("SELECT * FROM actas WHERE estadoEnvio = 'PENDIENTE' OR estadoEnvio = 'BORRADOR'")
     suspend fun obtenerActasPendientes(): List<ActaCompleta>
 
     @Transaction
@@ -76,8 +76,8 @@ interface ActaDao {
 
     // --- ACTUALIZACIONES ---
 
-    @Query("UPDATE actas SET estadoEnvio = :nuevoEstado, idServer = :idServer WHERE idLocal = :idLocal")
-    suspend fun actualizarEstadoEnvio(idLocal: Long, nuevoEstado: String, idServer: Long?)
+    @Query("UPDATE actas SET estadoEnvio = :nuevoEstado, idServer = :idServer, lastSyncHash = :hash WHERE idLocal = :idLocal")
+    suspend fun actualizarEstadoEnvio(idLocal: Long, nuevoEstado: String, idServer: Long?, hash: String?)
 
     @Query("SELECT idLocal FROM actas WHERE idServer = :idServer LIMIT 1")
     suspend fun buscarIdLocalPorServer(idServer: Long): Long?
@@ -131,6 +131,21 @@ interface ActaDao {
 
     @Query("DELETE FROM acta_media WHERE actaId = :actaId")
     suspend fun eliminarMediaPorActaId(actaId: Long)
+
+    @Transaction
+    suspend fun eliminarActaLocalCompletaConArchivos(idLocal: Long) {
+        val acta = obtenerActaCompleta(idLocal)
+        if (acta != null) {
+            // Se asume que GestionArchivosHelper ya existe o se llamará a su lógica aquí.
+            // Para mantener el DAO puro, lo ideal es que el Repository o ViewModel orquesten esto,
+            // pero si queremos que sea atómico desde el DAO, usamos una interfaz/callback o helper.
+            com.chivilcoyactas.utils.GestionArchivosHelper.eliminarArchivosDeActa(acta)
+            
+            // Una vez borrados los archivos físicos, procedemos a borrar de Room.
+            // El resto de tablas tienen CASCADE, por lo que borrar la cabecera limpia todo.
+            eliminarActaLocalCompleta(idLocal)
+        }
+    }
 
     @Query("DELETE FROM actas WHERE idLocal = :idLocal")
     suspend fun eliminarActaLocalCompleta(idLocal: Long)

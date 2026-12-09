@@ -18,6 +18,9 @@ data class CabeceraDto(
     @SerializedName("firmainspector_base64") val firmaInspectorBase64: String?,
     @SerializedName("esoperativo") val esOperativo: Boolean,
     @SerializedName("ejidourbano") val ejidoUrbano: Int,
+    @SerializedName("idprovincia") val idProvincia: Int? = null,
+    @SerializedName("idpartido") val idPartido: Int? = null,
+    @SerializedName("idlocalidad") val idLocalidad: Int? = null,
     @SerializedName("nombrecalle") val nombreCalle: String,
     @SerializedName("alturacalle") val alturaCalle: Int?, // 👈 Cambiado a String? para machear con tu VM
     @SerializedName("detallepiso") val detallePiso: String?,

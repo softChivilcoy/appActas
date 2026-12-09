@@ -30,13 +30,26 @@ class SincronizacionWorker(
         var actaIdLocal = inputData.getLong("ACTA_ID_LOCAL", -1L)
 
         if (actaIdLocal == -1L) {
-            val primeraPendiente = db.actaDao().obtenerActasPendientes().firstOrNull()
+            val pendientes = db.actaDao().obtenerActasPendientes()
 
-            if (primeraPendiente == null) {
+            if (pendientes.isEmpty()) {
                 Log.d("WORKER_SINCRO", "No hay actas pendientes de sincronizar.")
                 return@withContext Result.success()
             }
-            actaIdLocal = primeraPendiente.acta.idLocal
+            
+            Log.d("WORKER_SINCRO", "Barrido general: Se encontraron ${pendientes.size} actas pendientes. Encolando workers individuales...")
+            
+            // 🚀 Disparamos un worker individual por cada acta para mantener la atomicidad y reintentos independientes
+            pendientes.forEach { p ->
+                val id = p.acta.idLocal
+                val req = androidx.work.OneTimeWorkRequestBuilder<SincronizacionWorker>()
+                    .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+                    .setInputData(androidx.work.workDataOf("ACTA_ID_LOCAL" to id))
+                    .build()
+                androidx.work.WorkManager.getInstance(applicationContext).enqueueUniqueWork("sincro_acta_$id", androidx.work.ExistingWorkPolicy.KEEP, req)
+            }
+            
+            return@withContext Result.success()
         }
 
         Log.d("WORKER_SINCRO", "Iniciando sincronización atómica para el acta local #$actaIdLocal...")
@@ -51,8 +64,32 @@ class SincronizacionWorker(
                 return@withContext Result.failure()
             }
 
-            // 2. Mapeo a DTO y serialización a JSON String
+            // 🚀 ELIMINADO EL RETORNO TEMPRANO AGRESIVO
+            // Dejamos que la lógica de Hash (más abajo) decida si hay cambios reales para enviar.
+
+            // 2. Mapeo a DTO
             val dtoEnviar = ActaMapeador.transformarAEnviarDto(actaCompletaDb)
+            
+            // 🚀 CÁLCULO DE HASH INTELIGENTE (Ignorando metadatos de sincronización)
+            // Creamos una copia del DTO sin los IDs del servidor para que el hash sea estable
+            val dtoParaHash = dtoEnviar.copy(
+                cabecera = dtoEnviar.cabecera.copy(
+                    id = null, 
+                    idServer = null
+                )
+            )
+            val jsonStringParaHash = Gson().toJson(dtoParaHash)
+            val currentHash = jsonStringParaHash.hashCode().toString()
+
+            // 🚀 DETECCIÓN DE CAMBIOS PARA BORRADORES Y SECUESTROS
+            // Si ya tiene ID de servidor, solo enviamos si el contenido cambió (Hash distinto)
+            if (actaCompletaDb.cabecera.idServer != null && 
+                actaCompletaDb.cabecera.lastSyncHash == currentHash) {
+                Log.d("WORKER_SINCRO", "Acta #$actaIdLocal (Estado: ${actaCompletaDb.cabecera.estadoEnvio}) sin cambios. Omitiendo.")
+                return@withContext Result.success()
+            }
+
+            // Para el envío real, usamos el JSON completo (con ID si lo tiene)
             val jsonString = Gson().toJson(dtoEnviar)
             val datosPart = jsonString.toRequestBody("text/plain".toMediaTypeOrNull())
 
@@ -116,17 +153,33 @@ class SincronizacionWorker(
                 val serverId = response.body()?.realId
                 Log.d("WORKER_SINCRO", "✅ Acta #$actaIdLocal enviada con éxito a Laravel. Server ID: $serverId")
 
-                if (actaCompletaDb.cabecera.estadoEnvio == "BORRADOR") {
-                    db.actaDao().actualizarEstadoEnvio(actaIdLocal, "BORRADOR", serverId)
-                    Log.d("WORKER_SINCRO", "Borrador actualizado con idServer $serverId.")
+                val esSecuestroDerivado = actaCompletaDb.medidasPreventivas?.esSecuestroDerivado == true || 
+                                          (actaCompletaDb.secuestro.isNotEmpty() && actaCompletaDb.vehiculo == null)
+
+                // 🚀 LÓGICA DE PERSISTENCIA CORREGIDA
+                if (esSecuestroDerivado || actaCompletaDb.cabecera.estadoEnvio == "BORRADOR") {
+                    
+                    // Solo evitamos la actualización si YA tiene el estado ENVIADA y YA tiene el ID de servidor correcto.
+                    if (actaCompletaDb.cabecera.estadoEnvio == "ENVIADA" && 
+                        actaCompletaDb.cabecera.idServer == serverId && 
+                        esSecuestroDerivado) {
+                        Log.d("WORKER_SINCRO", "Acta $actaIdLocal ya estaba sincronizada correctamente en Room.")
+                    } else {
+                        // Si es BORRADOR o falta el idServer, actualizamos/vinculamos.
+                        val nuevoEstado = if (actaCompletaDb.cabecera.estadoEnvio == "BORRADOR") "BORRADOR" else "ENVIADA"
+                        db.actaDao().actualizarEstadoEnvio(actaIdLocal, nuevoEstado, serverId, currentHash)
+                        Log.d("WORKER_SINCRO", "Acta $actaIdLocal vinculada con ID Server $serverId. Hash guardado: $currentHash")
+                    }
                 } else {
-                    // Borramos de Room
-                    db.actaDao().eliminarActaLocalCompleta(actaIdLocal)
+                    // Si es un acta común ya finalizada, limpiamos Room para liberar espacio
+                    db.actaDao().eliminarActaLocalCompletaConArchivos(actaIdLocal)
                     Log.d("WORKER_SINCRO", "Acta local #$actaIdLocal eliminada de Room.")
                 }
 
+
                 return@withContext Result.success()
-            } else if (response.code() == 401) {
+            }
+ else if (response.code() == 401) {
                 // 🔒 Token vencido / Sesión inválida: No borramos nada de Room y abortamos el reintento
                 Log.e("WORKER_SINCRO", "🔒 HTTP 401 Unauthorized. Token vencido o sesión cerrada.")
                 return@withContext Result.failure()
@@ -159,15 +212,14 @@ class SincronizacionWorker(
                     Log.e("WORKER_SINCRO", "⚠️ Conflicto detectado. Recuperando ID del backend: $serverIdConflict")
 
                     if (serverIdConflict != null) {
-                        // 🚀 CAMBIO CLAVE: No borramos el acta. Actualizamos el idServer y reintentamos.
-                        // Esto permite que el siguiente intento sea un UPDATE y se completen los datos (secuestro, etc.)
-                        db.actaDao().actualizarEstadoEnvio(actaIdLocal, actaCompletaDb.cabecera.estadoEnvio, serverIdConflict)
+                        // 🚀 Corregido: Agregamos currentHash para cumplir con la nueva firma del DAO
+                        db.actaDao().actualizarEstadoEnvio(actaIdLocal, actaCompletaDb.cabecera.estadoEnvio, serverIdConflict, currentHash)
                         Log.d("WORKER_SINCRO", "✅ Vínculo restaurado con ID $serverIdConflict. Reintentando como UPDATE...")
                         
                         return@withContext Result.retry() 
                     } else {
                         // Si no hay ID de ninguna forma, borramos para evitar bucles de red infinitos
-                        db.actaDao().eliminarActaLocalCompleta(actaIdLocal)
+                        db.actaDao().eliminarActaLocalCompletaConArchivos(actaIdLocal)
                         Log.w("WORKER_SINCRO", "🗑️ Acta local eliminada por duplicidad no recuperable.")
                         return@withContext Result.success()
                     }

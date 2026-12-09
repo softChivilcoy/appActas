@@ -3,10 +3,10 @@ package com.chivilcoyactas
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "inspectores")
+@Entity(tableName = "inspectores", primaryKeys = ["id", "reparticionId"])
 data class InspectorEntity(
-    @PrimaryKey val id: Int,
+    val id: Int,
     val legajo: String,
     val nombreCompleto: String,
-    val reparticionId: Int?
+    val reparticionId: Int
 )

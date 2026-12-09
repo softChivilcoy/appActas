@@ -16,8 +16,12 @@ class CatalogoUpdateWorker(
         Log.d("WORKER_CATALOGO", "Iniciando actualización diaria de catálogos maestros...")
 
         return try {
-            // 1. Le pegamos a la API de Laravel
-            val response = RetrofitClient.apiService.obtenerCatalogosMaestros()
+            // 0. Obtener repartición del usuario logueado (si existe)
+            val prefs = applicationContext.getSharedPreferences("user_prefs", Context.MODE_PRIVATE)
+            val reparticionId = prefs.getInt("reparticion_id", 0).let { if (it == 0) null else it }
+
+            // 1. Le pegamos a la API de Laravel enviando la repartición para filtrar inspectores
+            val response = RetrofitClient.apiService.obtenerCatalogosMaestros(reparticionId)
 
             if (response.isSuccessful && response.body()?.success == true) {
                 val catalogos = response.body()!!
@@ -28,11 +32,17 @@ class CatalogoUpdateWorker(
 
                 // 3. Mapeamos los DTOs de red a las Entities de Room
                 val listaInspectores = catalogos.inspectores?.map {
+                    val nombreAMostrar = if (!it.nombreCompleto.isNullOrBlank()) {
+                        it.nombreCompleto
+                    } else {
+                        "${it.apellido ?: ""}, ${it.nombre ?: ""}".trim(',',' ')
+                    }
+                    
                     InspectorEntity(
                         id = it.id,
                         legajo = it.legajo ?: "",
-                        nombreCompleto = "${it.apellido}, ${it.nombre}",
-                        reparticionId = it.reparticionId
+                        nombreCompleto = nombreAMostrar,
+                        reparticionId = it.reparticionId ?: 0
                     )
                 } ?: emptyList()
 
@@ -60,8 +70,12 @@ class CatalogoUpdateWorker(
                 val listaProvincias = catalogos.tipoProvincias.map {
                     TipoProvinciaEntity(id = it.id, nombre = it.nombre, paisId = it.idPais)
                 }
+                val listaPartidos = catalogos.tipoPartidos?.map {
+                    TipoPartidoEntity(id = it.id, nombre = it.nombre, provinciaId = it.idProvincia)
+                } ?: emptyList()
+
                 val listaLocalidades = catalogos.tipoLocalidades.map {
-                    TipoLocalidadEntity(id = it.id, nombre = it.nombre, provinciaId = it.idProvincia)
+                    TipoLocalidadEntity(id = it.id, nombre = it.nombre, provinciaId = it.idProvincia, partidoId = it.idPartido)
                 }
                 val listaCpostales = catalogos.tipoCpostal.map {
                     TipoCpostalEntity(id = it.id, codigo = it.codigo, localidadId = it.idLocalidad)
@@ -124,6 +138,7 @@ class CatalogoUpdateWorker(
                     marcas = listaMarcas,
                     modelos = listaModelos,
                     provincias = listaProvincias,
+                    partidos = listaPartidos,
                     paises = listaPaises,
                     localidades = listaLocalidades,
                     cpostales = listaCpostales,

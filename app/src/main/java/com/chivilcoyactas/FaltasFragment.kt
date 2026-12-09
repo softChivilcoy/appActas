@@ -222,9 +222,10 @@ class FaltasFragment : Fragment() {
     private fun dibujarFaltaEnPantalla(falta: Infraccion) {
         val density = resources.displayMetrics.density
         
-        // Creamos el item visual con medidas en DP
+        // Contenedor del item
         val layoutFalta = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), (8 * density).toInt())
             background = ContextCompat.getDrawable(requireContext(), android.R.drawable.editbox_dropdown_light_frame)
             val params = LinearLayout.LayoutParams(
@@ -236,16 +237,26 @@ class FaltasFragment : Fragment() {
             layoutParams = params
         }
 
-        val textoAMostrar = "${falta.codigo} - ${falta.nombre}"
-        val tvTexto = TextView(requireContext()).apply {
-            text = textoAMostrar
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setTextColor(android.graphics.Color.BLACK)
+        // Pill del Código
+        val tvCodigo = TextView(requireContext()).apply {
+            text = falta.codigo ?: "S/C"
+            background = ContextCompat.getDrawable(requireContext(), R.drawable.bg_codigo_falta)
+            setPadding((6 * density).toInt(), (2 * density).toInt(), (6 * density).toInt(), (2 * density).toInt())
+            setTextColor(android.graphics.Color.parseColor("#1D4ED8"))
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            textSize = 12f
+        }
 
-            // --- AQUÍ EL CAMBIO PARA RECORTAR EL TEXTO ---
-            setSingleLine(true)              // Fuerza a que sea una sola línea
-            ellipsize = android.text.TextUtils.TruncateAt.END // Pone los "..." al final
-            isFocusable = true               // Opcional: para que si es muy largo se pueda ver
+        // Texto del Nombre
+        val tvNombre = TextView(requireContext()).apply {
+            text = falta.nombre
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = (8 * density).toInt()
+            }
+            setTextColor(android.graphics.Color.BLACK)
+            textSize = 14f
+            setSingleLine(true)
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
 
         val btnEliminar = ImageButton(requireContext()).apply {
@@ -253,20 +264,18 @@ class FaltasFragment : Fragment() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             setOnClickListener {
                 binding.contenedorListaFaltas.removeView(layoutFalta)
-
-                // Eliminamos el objeto de la lista comparando por nombre
                 actaViewModel.listaFaltasSeleccionadas.removeAll { it.nombre == falta.nombre }
 
                 if (actaViewModel.listaFaltasSeleccionadas.isEmpty()) {
                     binding.tvSinFaltas.visibility = View.VISIBLE
-                    // Si borra todas las faltas, limpiamos las observaciones sugeridas
                     binding.ftObservaciones.setText("")
                     actaViewModel.ftObservaciones = ""
                 }
             }
         }
 
-        layoutFalta.addView(tvTexto)
+        layoutFalta.addView(tvCodigo)
+        layoutFalta.addView(tvNombre)
         layoutFalta.addView(btnEliminar)
         binding.contenedorListaFaltas.addView(layoutFalta)
     }
@@ -381,10 +390,29 @@ class FaltasFragment : Fragment() {
     private fun crearAdapterLimitado(lista: List<String>): ArrayAdapter<String> {
         return object : ArrayAdapter<String>(
             requireContext(),
-            R.layout.item_dropdown,
+            R.layout.item_falta_dropdown,
             lista.toMutableList()
         ) {
             private val listaOriginal = ArrayList(lista)
+
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.item_falta_dropdown, parent, false)
+                
+                val item = getItem(position) ?: ""
+                val tvCodigo = view.findViewById<TextView>(R.id.tvCodigoFalta)
+                val tvNombre = view.findViewById<TextView>(R.id.tvNombreFalta)
+
+                if (item.contains(" - ")) {
+                    val partes = item.split(" - ", limit = 2)
+                    tvCodigo.text = partes[0]
+                    tvNombre.text = partes[1]
+                } else {
+                    tvCodigo.text = "S/C"
+                    tvNombre.text = item
+                }
+
+                return view
+            }
 
             override fun getFilter(): Filter {
                 return object : Filter() {

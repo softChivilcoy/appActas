@@ -8,6 +8,9 @@ import androidx.room.TypeConverters
 import com.chivilcoyactas.TipoVehiculoCheckEntity
 import com.chivilcoyactas.TipoRolInvolucradoEntity
 
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
 @Database(
     entities = [
         ActaEntity::class,
@@ -32,6 +35,7 @@ import com.chivilcoyactas.TipoRolInvolucradoEntity
         TipoMarcaEntity::class,
         TipoModeloEntity::class,
         TipoProvinciaEntity::class,
+        TipoPartidoEntity::class,
         TipoLocalidadEntity::class,
         TipoCpostalEntity::class,
         TipoActaEntity::class,
@@ -43,7 +47,7 @@ import com.chivilcoyactas.TipoRolInvolucradoEntity
         DepositoEntity::class,
         InspectorEntity::class,
     ],
-    version = 29,
+    version = 33,
     exportSchema = false // Recomendado para proyectos simples
 )
 
@@ -58,6 +62,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ejidoUrbanoDao(): EjidoUrbanoDao
 
     companion object {
+        val MIGRATION_30_31 = object : Migration(30, 31) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE actas ADD COLUMN lastSyncHash TEXT")
+                } catch (e: Exception) {
+                }
+            }
+        }
+
         // @Volatile asegura que el valor de INSTANCE sea siempre actual para todos los hilos
         @Volatile
         private var INSTANCE: AppDatabase? = null
@@ -70,7 +83,8 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "chivilcoy_actas_db" // Nombre del archivo .db en el dispositivo
                 )
-                    .fallbackToDestructiveMigration() // Útil en desarrollo: si cambias las entities, borra y recrea la DB
+                    .addMigrations(MIGRATION_30_31)
+                    .fallbackToDestructiveMigration() // Backup si la migración falla
                     .build()
 
                 INSTANCE = instance

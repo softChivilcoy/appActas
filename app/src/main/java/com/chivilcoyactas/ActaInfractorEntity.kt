@@ -22,9 +22,11 @@ data class ActaInfractorEntity(
     val dni: String,
     val pais: String? = "ARGENTINA",
     val provincia: String,
+    val partido: String,
     val localidad: String,
     val idPais: Int? = null,
     val idProvincia: Int? = null,
+    val idPartido: Int? = null,
     val idLocalidad: Int? = null,
     val idCalle: Int? = null,
     val cp: String,          // 👈 NUEVO

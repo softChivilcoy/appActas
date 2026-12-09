@@ -124,10 +124,13 @@ class VehiculoFragment : Fragment() {
             val seleccion = parent.getItemAtPosition(position).toString()
             actaViewModel.tipoVehiculo = seleccion
 
-            // 🚀 NUEVO: Buscar el ID real del tipo de vehículo seleccionado
+            // 🚀 BUSQUEDA ROBUSTA: Comparar ignorando mayúsculas
             val listaTipos = actaViewModel.todosLosTiposVehiculo.value
-            val objetoTipo = listaTipos?.find { it.nombre == seleccion }
+            val objetoTipo = listaTipos?.find { it.nombre.equals(seleccion, ignoreCase = true) }
             actaViewModel.idTipoVehiculoSeleccionado = objetoTipo?.id
+            
+            // Log para debug si fuera necesario
+            android.util.Log.d("VehiculoFragment", "Tipo: $seleccion -> ID: ${objetoTipo?.id}")
 
             val esMoto = seleccion.equals("MOTOCICLETA", ignoreCase = true) ||
                     seleccion.equals("CICLOMOTOR", ignoreCase = true)
@@ -432,11 +435,18 @@ class VehiculoFragment : Fragment() {
         }
 
         // 2. Guardar textos en el ViewModel desde las vistas
-        actaViewModel.tipoVehiculo = binding.autoCompleteTipoVehiculo.text.toString().trim()
+        val nombreTipo = binding.autoCompleteTipoVehiculo.text.toString().trim()
+        actaViewModel.tipoVehiculo = nombreTipo
         actaViewModel.marca = binding.autoCompleteMarca.text.toString().trim().uppercase()
         actaViewModel.modelo = binding.autoCompleteModelo.text.toString().trim().uppercase()
         actaViewModel.dominio = binding.etDominio.text.toString().trim().uppercase()
         actaViewModel.esPropietario = binding.checkEsPropietario.isChecked
+
+        // 🚀 PLAN B: Si el ID de tipo de vehículo es nulo o 0, buscarlo por nombre antes de avanzar
+        if (actaViewModel.idTipoVehiculoSeleccionado == null || actaViewModel.idTipoVehiculoSeleccionado == 0) {
+            val objetoTipo = actaViewModel.todosLosTiposVehiculo.value?.find { it.nombre.equals(nombreTipo, ignoreCase = true) }
+            actaViewModel.idTipoVehiculoSeleccionado = objetoTipo?.id
+        }
 
         // 🚀 PERSISTENCIA TEMPRANA: Guardar borrador antes de navegar
         lifecycleScope.launch {

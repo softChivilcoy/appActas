@@ -27,6 +27,7 @@ import com.chivilcoyactas.ui.acta.MapaCompletoDialogFragment
 import com.chivilcoyactas.utils.GeoUtils
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputLayout
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
@@ -132,6 +133,7 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
         }
 
         // 2. Cargar datos preexistentes si es una edición de borrador
+        configurarSelectoresCascada()
         cargarDatosUbicacionDesdeViewModel()
 
         //configurarMapa()          // 1. Bloquea el mapa e inhabilita el arrastre táctil
@@ -199,7 +201,7 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
         }
 
 
-        // 🚀 BLOQUE DE VALIDACIÓN ESTRICTA Y MANEJO DE FOCO:
+        // 🚀 BLOQUE DE VALIDACIÓN CONDICIONAL Y MANEJO DE FOCO:
         binding.acCalle.onFocusChangeListener = View.OnFocusChangeListener { v, hasFocus ->
             if (hasFocus) {
                 binding.acCalle.post {
@@ -213,24 +215,25 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
                 val textoIngresado = binding.acCalle.text.toString().trim()
 
                 if (textoIngresado.isNotEmpty()) {
-                    val calles = actaViewModel.callesStrings.value ?: emptyList()
-                    // Verificamos si el texto exacto existe en la lista de calles oficiales
-                    val existeCalle = calles.any { calle ->
-                        calle.equals(textoIngresado, ignoreCase = true)
-                    }
+                    val partido = binding.acPartido.text.toString().trim().uppercase()
+                    val localidad = binding.acLocalidad.text.toString().trim().uppercase()
+                    
+                    // 🛡️ VALIDACIÓN ESTRICTA SOLO PARA CHIVILCOY
+                    if (partido == "CHIVILCOY" && localidad == "CHIVILCOY") {
+                        val calles = actaViewModel.callesStrings.value ?: emptyList()
+                        val existeCalle = calles.any { it.equals(textoIngresado, ignoreCase = true) }
 
-                    if (!existeCalle) {
-                        binding.acCalle.setText("")
-                        binding.acCalle.error = "Seleccioná una calle válida de la lista"
-                        Toast.makeText(
-                            requireContext(),
-                            "Calle no oficial. Seleccioná una de la lista sugerida.",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        if (!existeCalle) {
+                            binding.acCalle.setText("")
+                            binding.acCalle.error = "Seleccioná una calle válida de la lista oficial de Chivilcoy"
+                            Toast.makeText(requireContext(), "Calle no oficial. Seleccioná una de la lista.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val calleOficial = calles.first { it.equals(textoIngresado, ignoreCase = true) }
+                            binding.acCalle.setText(calleOficial)
+                            binding.acCalle.error = null
+                        }
                     } else {
-                        // Si existe pero lo escribió con diferencias de mayúsculas, se corrige
-                        val calleOficial = calles.first { it.equals(textoIngresado, ignoreCase = true) }
-                        binding.acCalle.setText(calleOficial)
+                        // FUERA DE CHIVILCOY: Permitimos cualquier texto, no hacemos nada (queda lo ingresado)
                         binding.acCalle.error = null
                     }
                 }
@@ -474,9 +477,71 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
         }, 450)
     }
 
+    private fun configurarSelectoresCascada() {
+        // --- PARTIDO ---
+        actaViewModel.partidosStrings.observe(viewLifecycleOwner) { partidos ->
+            val adapter = crearAdapterLimitado(partidos)
+            binding.acPartido.setAdapter(adapter)
+            binding.acPartido.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
+        }
+
+        binding.acPartido.setOnClickListener {
+            binding.acPartido.showDropDown()
+        }
+
+        binding.acPartido.setOnItemClickListener { _, _, position, _ ->
+            val partidoSeleccionado = actaViewModel.todosLosPartidos.value?.get(position)
+            partidoSeleccionado?.let {
+                if (actaViewModel.idPartido != it.id) {
+                    actaViewModel.idPartido = it.id
+                    actaViewModel.partido = it.nombre.uppercase()
+                    
+                    // Reset Localidad solo si el partido cambió y tiene el foco (interacción manual)
+                    if (binding.acPartido.hasFocus()) {
+                        binding.acLocalidad.setText("SELECCIONAR...", false)
+                        actaViewModel.idLocalidad = null
+                        actaViewModel.localidad = ""
+                    }
+                    
+                    actaViewModel.cargarLocalidades(it.id)
+                }
+            }
+        }
+
+        // --- LOCALIDAD ---
+        actaViewModel.localidadesStrings.observe(viewLifecycleOwner) { localidades ->
+            val adapter = crearAdapterLimitado(localidades)
+            binding.acLocalidad.setAdapter(adapter)
+            binding.acLocalidad.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
+        }
+
+        binding.acLocalidad.setOnClickListener {
+            binding.acLocalidad.showDropDown()
+        }
+
+        binding.acLocalidad.setOnItemClickListener { _, _, position, _ ->
+            val locSeleccionada = actaViewModel.todasLasLocalidades.value?.get(position)
+            locSeleccionada?.let {
+                actaViewModel.idLocalidad = it.id
+                actaViewModel.localidad = it.nombre.uppercase()
+            }
+        }
+    }
+
     private fun validarCamposUbicacion(): Boolean {
+        val partido = binding.acPartido.text.toString().trim()
+        val localidad = binding.acLocalidad.text.toString().trim()
         val calle = binding.acCalle.text.toString().trim()
         val altura = binding.etAlturaUbicacion.text.toString().trim()
+
+        if (partido.isEmpty() || partido == "SELECCIONAR...") {
+            Toast.makeText(context, "Por favor, seleccione el Partido", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (localidad.isEmpty() || localidad == "SELECCIONAR...") {
+            Toast.makeText(context, "Por favor, seleccione la Localidad", Toast.LENGTH_SHORT).show()
+            return false
+        }
 
         if (actaViewModel.tipoFormulario == TipoFormulario.TRANSITO) {
             val ejidoSeleccionado = binding.rgEjidoUrbano.checkedRadioButtonId
@@ -496,10 +561,32 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
             binding.etAlturaUbicacion.requestFocus()
             return false
         }
+
+        val textoIngresado = binding.acCalle.text.toString().trim()
+
+        if (textoIngresado.isNotEmpty()) {
+            val partido = binding.acPartido.text.toString().trim().uppercase()
+            val localidad = binding.acLocalidad.text.toString().trim().uppercase()
+
+            // 🛡️ VALIDACIÓN ESTRICTA SOLO PARA CHIVILCOY
+            if (partido == "CHIVILCOY" && localidad == "CHIVILCOY") {
+                val calles = actaViewModel.callesStrings.value ?: emptyList()
+                val existeCalle = calles.any { it.equals(textoIngresado, ignoreCase = true) }
+
+                if (!existeCalle) {
+                    binding.acCalle.setText("")
+                    binding.acCalle.error = "Seleccioná una calle válida de la lista oficial de Chivilcoy"
+                    Toast.makeText(requireContext(), "Calle no oficial. Seleccioná una de la lista.", Toast.LENGTH_SHORT).show()
+                    return false
+                }
+            }
+        }
         return true
     }
 
     private fun guardarDatosUbicacion() {
+        actaViewModel.partido = binding.acPartido.text.toString().trim()
+        actaViewModel.localidad = binding.acLocalidad.text.toString().trim()
         actaViewModel.calle = binding.acCalle.text.toString().trim()
         actaViewModel.altura = binding.etAlturaUbicacion.text.toString().trim().toIntOrNull()
         actaViewModel.latitud = latitudActual
@@ -515,6 +602,8 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
     }
 
     private fun recuperarDatosUbicacion() {
+        binding.acPartido.setText(actaViewModel.partido, false)
+        binding.acLocalidad.setText(actaViewModel.localidad, false)
         binding.acCalle.setText(actaViewModel.calle)
         
         val alturaTexto = when (val alt = actaViewModel.altura) {
@@ -823,10 +912,18 @@ class UbicacionFragment : Fragment(R.layout.fragment_ubicacion) {
 
 
     private fun cargarDatosUbicacionDesdeViewModel() {
-        // 🛡️ Si es una acta nueva y no hay datos de calle, salimos limpios
-        if (actaViewModel.esNuevaActa && actaViewModel.calle.isEmpty()) return
+        // 🛡️ Si es una acta nueva y no hay datos de calle, cargamos los defaults de Chivilcoy
+        if (actaViewModel.esNuevaActa && actaViewModel.calle.isEmpty()) {
+            binding.acPartido.setText(actaViewModel.partido, false)
+            binding.acLocalidad.setText(actaViewModel.localidad, false)
+            return
+        }
 
         try {
+            // 0. Partido y Localidad
+            binding.acPartido.setText(actaViewModel.partido ?: "", false)
+            binding.acLocalidad.setText(actaViewModel.localidad ?: "", false)
+
             // 1. Calle segura (Evita crash si calle viene nula)
             val calleSegura = actaViewModel.calle ?: ""
             if (calleSegura.isNotEmpty()) {

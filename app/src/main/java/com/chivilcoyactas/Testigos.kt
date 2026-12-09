@@ -97,6 +97,8 @@ class TestigosFragment : Fragment() {
         binding.autoCompleteTestigo2Provincia.dropDownHeight = dropDownHeight
         binding.autoCompleteTestigo1Localidad.dropDownHeight = dropDownHeight
         binding.autoCompleteTestigo2Localidad.dropDownHeight = dropDownHeight
+        binding.autoCompleteTestigo1Partido.dropDownHeight = dropDownHeight
+        binding.autoCompleteTestigo2Partido.dropDownHeight = dropDownHeight
 
         // Sugerir a partir de la primera letra tipeada
         binding.etTestigo1Calle.threshold = 1
@@ -184,11 +186,13 @@ class TestigosFragment : Fragment() {
             actaViewModel.Testigo1Nombre = ""
             actaViewModel.Testigo1Pais = "ARGENTINA"
             actaViewModel.Testigo1Provincia = ""
+            actaViewModel.Testigo1Partido = ""
             actaViewModel.Testigo1Calle = ""
             actaViewModel.Testigo1CalleNro = ""
             actaViewModel.Testigo1Localidad = ""
             actaViewModel.Testigo1Cp = ""
             actaViewModel.Testigo1IdProvincia = null
+            actaViewModel.Testigo1IdPartido = null
             actaViewModel.Testigo1IdLocalidad = null
 
             // Limpiar UI
@@ -197,6 +201,7 @@ class TestigosFragment : Fragment() {
             binding.etTestigo1Calle.setText("")
             binding.etTestigo1CalleNro.setText("")
             binding.autoCompleteTestigo1Provincia.setText("BUENOS AIRES", false)
+            binding.autoCompleteTestigo1Partido.setText("CHIVILCOY", false)
             binding.autoCompleteTestigo1Pais.setText("ARGENTINA", false)
             binding.autoCompleteTestigo1Localidad.setText("CHIVILCOY", false)
             binding.etTestigo1Cp.setText("6620")
@@ -217,11 +222,13 @@ class TestigosFragment : Fragment() {
             actaViewModel.Testigo2Nombre = ""
             actaViewModel.Testigo2Pais = "ARGENTINA"
             actaViewModel.Testigo2Provincia = ""
+            actaViewModel.Testigo2Partido = ""
             actaViewModel.Testigo2Calle = ""
             actaViewModel.Testigo2CalleNro = ""
             actaViewModel.Testigo2Localidad = ""
             actaViewModel.Testigo2Cp = ""
             actaViewModel.Testigo2IdProvincia = null
+            actaViewModel.Testigo2IdPartido = null
             actaViewModel.Testigo2IdLocalidad = null
 
             // Limpiar UI
@@ -230,6 +237,7 @@ class TestigosFragment : Fragment() {
             binding.etTestigo2Calle.setText("")
             binding.etTestigo2CalleNro.setText("")
             binding.autoCompleteTestigo2Provincia.setText("BUENOS AIRES", false)
+            binding.autoCompleteTestigo2Partido.setText("CHIVILCOY", false)
             binding.autoCompleteTestigo2Pais.setText("ARGENTINA", false)
             binding.autoCompleteTestigo2Localidad.setText("CHIVILCOY", false)
             binding.etTestigo2Cp.setText("6620")
@@ -261,33 +269,36 @@ class TestigosFragment : Fragment() {
             binding.autoCompleteTestigo1Provincia.setAdapter(adapterProvincia)
             binding.autoCompleteTestigo2Provincia.setAdapter(adapterProvincia)
 
-            // Seteamos la provincia activa
-            val provActual = if (actaViewModel.provinciaInfractor.isNotEmpty()) {
-                actaViewModel.provinciaInfractor
-            } else {
-                "BUENOS AIRES".also { actaViewModel.provinciaInfractor = it }
-            }
-
             if (actaViewModel.Testigo1Provincia.isNotEmpty()) {
                 binding.autoCompleteTestigo1Provincia.setText(actaViewModel.Testigo1Provincia, false)
             }
             if (actaViewModel.Testigo2Provincia.isNotEmpty()) {
                 binding.autoCompleteTestigo2Provincia.setText(actaViewModel.Testigo2Provincia, false)
             }
+        }
 
-            cargarLocalidadesPorProvinciaNombre(provActual)
+        actaViewModel.partidosStrings.observe(viewLifecycleOwner) { partidos ->
+            if (partidos.isNullOrEmpty()) return@observe
+            val adapterPartido = crearAdapterLimitado(partidos)
+            binding.autoCompleteTestigo1Partido.setAdapter(adapterPartido)
+            binding.autoCompleteTestigo2Partido.setAdapter(adapterPartido)
+
+            if (actaViewModel.Testigo1Partido.isNotEmpty()) {
+                binding.autoCompleteTestigo1Partido.setText(actaViewModel.Testigo1Partido, false)
+            }
+            if (actaViewModel.Testigo2Partido.isNotEmpty()) {
+                binding.autoCompleteTestigo2Partido.setText(actaViewModel.Testigo2Partido, false)
+            }
         }
 
         actaViewModel.localidadesStrings.observe(viewLifecycleOwner) { localidades ->
             if (localidades.isNullOrEmpty()) return@observe
             
-            // Si no hay provincia seleccionada (ej. carga inicial), mostramos todas las localidades
-            // para evitar que el combo quede vacío si el usuario quiere buscar rápido.
-            if (actaViewModel.Testigo1IdProvincia == null) {
-                configurarAutoCompleteLocalidad(binding.autoCompleteTestigo1Localidad as MaterialAutoCompleteTextView, localidades)
+            if (actaViewModel.Testigo1IdPartido == null) {
+                configurarAutoCompleteLocalidad(binding.autoCompleteTestigo1Localidad as MaterialAutoCompleteTextView, localidades, 1)
             }
-            if (actaViewModel.Testigo2IdProvincia == null) {
-                configurarAutoCompleteLocalidad(binding.autoCompleteTestigo2Localidad as MaterialAutoCompleteTextView, localidades)
+            if (actaViewModel.Testigo2IdPartido == null) {
+                configurarAutoCompleteLocalidad(binding.autoCompleteTestigo2Localidad as MaterialAutoCompleteTextView, localidades, 2)
             }
         }
 
@@ -302,6 +313,9 @@ class TestigosFragment : Fragment() {
             binding.autoCompleteTestigo1Provincia.setText("", false)
             actaViewModel.Testigo1Provincia = ""
             actaViewModel.Testigo1IdProvincia = null
+            binding.autoCompleteTestigo1Partido.setText("", false)
+            actaViewModel.Testigo1Partido = ""
+            actaViewModel.Testigo1IdPartido = null
             binding.autoCompleteTestigo1Localidad.setText("", false)
             actaViewModel.Testigo1Localidad = ""
             actaViewModel.Testigo1IdLocalidad = null
@@ -320,6 +334,8 @@ class TestigosFragment : Fragment() {
                 actaViewModel.Testigo1IdPais = null
                 binding.autoCompleteTestigo1Provincia.setText("", false)
                 actaViewModel.Testigo1IdProvincia = null
+                binding.autoCompleteTestigo1Partido.setText("", false)
+                actaViewModel.Testigo1IdPartido = null
                 binding.autoCompleteTestigo1Localidad.setText("", false)
                 actaViewModel.Testigo1IdLocalidad = null
             }
@@ -329,6 +345,8 @@ class TestigosFragment : Fragment() {
         binding.autoCompleteTestigo1Provincia.doAfterTextChanged {
             if (binding.autoCompleteTestigo1Provincia.hasFocus()) {
                 actaViewModel.Testigo1IdProvincia = null
+                binding.autoCompleteTestigo1Partido.setText("", false)
+                actaViewModel.Testigo1IdPartido = null
                 binding.autoCompleteTestigo1Localidad.setText("", false)
                 actaViewModel.Testigo1IdLocalidad = null
             }
@@ -343,7 +361,47 @@ class TestigosFragment : Fragment() {
             val provinciaId = objetoProvincia?.id ?: 0
             actaViewModel.Testigo1IdProvincia = provinciaId
 
-            // Limpiamos el texto sin disparar filtros
+            binding.autoCompleteTestigo1Partido.setText("", false)
+            actaViewModel.Testigo1Partido = ""
+            actaViewModel.Testigo1IdPartido = null
+            binding.autoCompleteTestigo1Localidad.setText("", false)
+            actaViewModel.Testigo1Localidad = ""
+            actaViewModel.Testigo1IdLocalidad = null
+
+            lifecycleScope.launch {
+                val partidosFiltrados = AppDatabase.getDatabase(requireContext())
+                    .catalogoDao()
+                    .obtenerPartidosPorProvincia(provinciaId)
+
+                val nombresPartidos = partidosFiltrados.map { it.nombre.uppercase() }
+                binding.autoCompleteTestigo1Partido.setAdapter(crearAdapterLimitado(nombresPartidos))
+
+                if (binding.autoCompleteTestigo1Partido.hasFocus()) {
+                    binding.autoCompleteTestigo1Partido.showDropDown()
+                }
+            }
+            actualizarTextoResumenUbicacion()
+            binding.autoCompleteTestigo1Partido.requestFocus()
+        }
+
+        binding.autoCompleteTestigo1Partido.doAfterTextChanged {
+            if (binding.autoCompleteTestigo1Partido.hasFocus()) {
+                actaViewModel.Testigo1IdPartido = null
+                binding.autoCompleteTestigo1Localidad.setText("", false)
+                actaViewModel.Testigo1IdLocalidad = null
+                configurarValidacionCalle(1)
+            }
+            actualizarTextoResumenUbicacion()
+        }
+
+        binding.autoCompleteTestigo1Partido.setOnItemClickListener { parent, _, position, _ ->
+            val partSeleccionado = parent.getItemAtPosition(position).toString()
+            actaViewModel.Testigo1Partido = partSeleccionado
+
+            val objetoPartido = actaViewModel.todosLosPartidos.value?.find { it.nombre.uppercase() == partSeleccionado }
+            val partidoId = objetoPartido?.id ?: 0
+            actaViewModel.Testigo1IdPartido = partidoId
+
             binding.autoCompleteTestigo1Localidad.setText("", false)
             actaViewModel.Testigo1Localidad = ""
             actaViewModel.Testigo1IdLocalidad = null
@@ -351,21 +409,21 @@ class TestigosFragment : Fragment() {
             lifecycleScope.launch {
                 val localidadesFiltradas = AppDatabase.getDatabase(requireContext())
                     .catalogoDao()
-                    .obtenerLocalidadesPorProvincia(provinciaId)
+                    .obtenerLocalidadesPorPartido(partidoId)
 
                 val nombresLocalidades = localidadesFiltradas.map { it.nombre.uppercase() }
 
-                // Aplicamos la configuración con el helper
                 configurarAutoCompleteLocalidad(
                     binding.autoCompleteTestigo1Localidad as MaterialAutoCompleteTextView,
-                    nombresLocalidades
+                    nombresLocalidades,
+                    1
                 )
 
-                // Si el usuario ya estaba parado sobre el campo, desplegar de inmediato
                 if (binding.autoCompleteTestigo1Localidad.hasFocus()) {
                     binding.autoCompleteTestigo1Localidad.showDropDown()
                 }
             }
+            configurarValidacionCalle(1)
             actualizarTextoResumenUbicacion()
             binding.autoCompleteTestigo1Localidad.requestFocus()
         }
@@ -373,6 +431,7 @@ class TestigosFragment : Fragment() {
         binding.autoCompleteTestigo1Localidad.doAfterTextChanged {
             if (binding.autoCompleteTestigo1Localidad.hasFocus()) {
                 actaViewModel.Testigo1IdLocalidad = null
+                configurarValidacionCalle(1)
             }
             actualizarTextoResumenUbicacion()
         }
@@ -428,6 +487,9 @@ class TestigosFragment : Fragment() {
             binding.autoCompleteTestigo2Provincia.setText("", false)
             actaViewModel.Testigo2Provincia = ""
             actaViewModel.Testigo2IdProvincia = null
+            binding.autoCompleteTestigo2Partido.setText("", false)
+            actaViewModel.Testigo2Partido = ""
+            actaViewModel.Testigo2IdPartido = null
             binding.autoCompleteTestigo2Localidad.setText("", false)
             actaViewModel.Testigo2Localidad = ""
             actaViewModel.Testigo2IdLocalidad = null
@@ -446,6 +508,8 @@ class TestigosFragment : Fragment() {
                 actaViewModel.Testigo2IdPais = null
                 binding.autoCompleteTestigo2Provincia.setText("", false)
                 actaViewModel.Testigo2IdProvincia = null
+                binding.autoCompleteTestigo2Partido.setText("", false)
+                actaViewModel.Testigo2IdPartido = null
                 binding.autoCompleteTestigo2Localidad.setText("", false)
                 actaViewModel.Testigo2IdLocalidad = null
             }
@@ -455,6 +519,8 @@ class TestigosFragment : Fragment() {
         binding.autoCompleteTestigo2Provincia.doAfterTextChanged {
             if (binding.autoCompleteTestigo2Provincia.hasFocus()) {
                 actaViewModel.Testigo2IdProvincia = null
+                binding.autoCompleteTestigo2Partido.setText("", false)
+                actaViewModel.Testigo2IdPartido = null
                 binding.autoCompleteTestigo2Localidad.setText("", false)
                 actaViewModel.Testigo2IdLocalidad = null
             }
@@ -469,7 +535,47 @@ class TestigosFragment : Fragment() {
             val provinciaId = objetoProvincia?.id ?: 0
             actaViewModel.Testigo2IdProvincia = provinciaId
 
-            // Limpiamos el texto sin disparar filtros
+            binding.autoCompleteTestigo2Partido.setText("", false)
+            actaViewModel.Testigo2Partido = ""
+            actaViewModel.Testigo2IdPartido = null
+            binding.autoCompleteTestigo2Localidad.setText("", false)
+            actaViewModel.Testigo2Localidad = ""
+            actaViewModel.Testigo2IdLocalidad = null
+
+            lifecycleScope.launch {
+                val partidosFiltrados = AppDatabase.getDatabase(requireContext())
+                    .catalogoDao()
+                    .obtenerPartidosPorProvincia(provinciaId)
+
+                val nombresPartidos = partidosFiltrados.map { it.nombre.uppercase() }
+                binding.autoCompleteTestigo2Partido.setAdapter(crearAdapterLimitado(nombresPartidos))
+
+                if (binding.autoCompleteTestigo2Partido.hasFocus()) {
+                    binding.autoCompleteTestigo2Partido.showDropDown()
+                }
+            }
+            actualizarTextoResumenUbicacionT2()
+            binding.autoCompleteTestigo2Partido.requestFocus()
+        }
+
+        binding.autoCompleteTestigo2Partido.doAfterTextChanged {
+            if (binding.autoCompleteTestigo2Partido.hasFocus()) {
+                actaViewModel.Testigo2IdPartido = null
+                binding.autoCompleteTestigo2Localidad.setText("", false)
+                actaViewModel.Testigo2IdLocalidad = null
+                configurarValidacionCalle(2)
+            }
+            actualizarTextoResumenUbicacionT2()
+        }
+
+        binding.autoCompleteTestigo2Partido.setOnItemClickListener { parent, _, position, _ ->
+            val partSeleccionado = parent.getItemAtPosition(position).toString()
+            actaViewModel.Testigo2Partido = partSeleccionado
+
+            val objetoPartido = actaViewModel.todosLosPartidos.value?.find { it.nombre.uppercase() == partSeleccionado }
+            val partidoId = objetoPartido?.id ?: 0
+            actaViewModel.Testigo2IdPartido = partidoId
+
             binding.autoCompleteTestigo2Localidad.setText("", false)
             actaViewModel.Testigo2Localidad = ""
             actaViewModel.Testigo2IdLocalidad = null
@@ -477,21 +583,21 @@ class TestigosFragment : Fragment() {
             lifecycleScope.launch {
                 val localidadesFiltradas = AppDatabase.getDatabase(requireContext())
                     .catalogoDao()
-                    .obtenerLocalidadesPorProvincia(provinciaId)
+                    .obtenerLocalidadesPorPartido(partidoId)
 
                 val nombresLocalidades = localidadesFiltradas.map { it.nombre.uppercase() }
 
-                // Aplicamos la configuración con el helper
                 configurarAutoCompleteLocalidad(
                     binding.autoCompleteTestigo2Localidad as MaterialAutoCompleteTextView,
-                    nombresLocalidades
+                    nombresLocalidades,
+                    2
                 )
 
-                // Si el usuario ya estaba parado sobre el campo, desplegar de inmediato
                 if (binding.autoCompleteTestigo2Localidad.hasFocus()) {
                     binding.autoCompleteTestigo2Localidad.showDropDown()
                 }
             }
+            configurarValidacionCalle(2)
             actualizarTextoResumenUbicacionT2()
             binding.autoCompleteTestigo2Localidad.requestFocus()
         }
@@ -499,6 +605,7 @@ class TestigosFragment : Fragment() {
         binding.autoCompleteTestigo2Localidad.doAfterTextChanged {
             if (binding.autoCompleteTestigo2Localidad.hasFocus()) {
                 actaViewModel.Testigo2IdLocalidad = null
+                configurarValidacionCalle(2)
             }
             actualizarTextoResumenUbicacionT2()
         }
@@ -590,9 +697,11 @@ class TestigosFragment : Fragment() {
             binding.etTestigo1Calle,
             binding.autoCompleteTestigo1Pais,
             binding.autoCompleteTestigo1Provincia,
+            binding.autoCompleteTestigo1Partido,
             binding.etTestigo2Calle,
             binding.autoCompleteTestigo2Pais,
-            binding.autoCompleteTestigo2Provincia
+            binding.autoCompleteTestigo2Provincia,
+            binding.autoCompleteTestigo2Partido
         )
         combos.forEach { combo ->
             combo.setOnFocusChangeListener { v, hasFocus ->
@@ -678,6 +787,7 @@ class TestigosFragment : Fragment() {
             actaViewModel.Testigo1Nombre = binding.etTestigo1Nombre.text.toString()
             actaViewModel.Testigo1Pais = binding.autoCompleteTestigo1Pais.text.toString()
             actaViewModel.Testigo1Provincia = binding.autoCompleteTestigo1Provincia.text.toString()
+            actaViewModel.Testigo1Partido = binding.autoCompleteTestigo1Partido.text.toString()
             actaViewModel.Testigo1Calle = binding.etTestigo1Calle.text.toString().uppercase()
             actaViewModel.Testigo1Localidad = binding.autoCompleteTestigo1Localidad.text.toString()
             actaViewModel.Testigo1Cp = binding.etTestigo1Cp.text.toString()
@@ -686,6 +796,7 @@ class TestigosFragment : Fragment() {
             actaViewModel.Testigo2Nombre = binding.etTestigo2Nombre.text.toString()
             actaViewModel.Testigo2Pais = binding.autoCompleteTestigo2Pais.text.toString()
             actaViewModel.Testigo2Provincia = binding.autoCompleteTestigo2Provincia.text.toString()
+            actaViewModel.Testigo2Partido = binding.autoCompleteTestigo2Partido.text.toString()
             actaViewModel.Testigo2Calle = binding.etTestigo2Calle.text.toString().uppercase()
             actaViewModel.Testigo2Localidad = binding.autoCompleteTestigo2Localidad.text.toString()
             actaViewModel.Testigo2Cp = binding.etTestigo2Cp.text.toString()
@@ -699,23 +810,48 @@ class TestigosFragment : Fragment() {
     }
 
     /**
-     * Carga asíncrona de localidades en el AutoCompleteTextView según la provincia elegida
+     * Carga asíncrona de localidades en el AutoCompleteTextView según el partido elegido
      */
-    private fun cargarLocalidadesPorProvinciaNombre(nombreProvincia: String) {
+    private fun cargarLocalidadesPorPartidoNombre(nombrePartido: String, numeroTestigo: Int) {
         lifecycleScope.launch {
-            val objetoProvincia = actaViewModel.todasLasProvincias.value?.find {
-                it.nombre.equals(nombreProvincia, ignoreCase = true)
+            val objetoPartido = actaViewModel.todosLosPartidos.value?.find {
+                it.nombre.equals(nombrePartido, ignoreCase = true)
             }
-            val provinciaId = objetoProvincia?.id ?: 0
+            val partidoId = objetoPartido?.id ?: 0
 
             val localidadesFiltradas = AppDatabase.getDatabase(requireContext())
                 .catalogoDao()
-                .obtenerLocalidadesPorProvincia(provinciaId)
+                .obtenerLocalidadesPorPartido(partidoId)
 
             val nombresLocalidades = localidadesFiltradas.map { it.nombre.uppercase() }
             
-            configurarAutoCompleteLocalidad(binding.autoCompleteTestigo1Localidad, nombresLocalidades)
-            configurarAutoCompleteLocalidad(binding.autoCompleteTestigo2Localidad, nombresLocalidades)
+            if (numeroTestigo == 1) {
+                configurarAutoCompleteLocalidad(binding.autoCompleteTestigo1Localidad, nombresLocalidades, 1)
+            } else {
+                configurarAutoCompleteLocalidad(binding.autoCompleteTestigo2Localidad, nombresLocalidades, 2)
+            }
+        }
+    }
+
+    private fun configurarValidacionCalle(numeroTestigo: Int) {
+        val partido = if (numeroTestigo == 1) binding.autoCompleteTestigo1Partido.text.toString() else binding.autoCompleteTestigo2Partido.text.toString()
+        val localidad = if (numeroTestigo == 1) binding.autoCompleteTestigo1Localidad.text.toString() else binding.autoCompleteTestigo2Localidad.text.toString()
+        val autoCompleteCalle = if (numeroTestigo == 1) binding.etTestigo1Calle else binding.etTestigo2Calle
+
+        if (partido.equals("CHIVILCOY", ignoreCase = true) && localidad.equals("CHIVILCOY", ignoreCase = true)) {
+            // Validación estricta contra catálogo
+            autoCompleteCalle.setValidator(object : android.widget.AutoCompleteTextView.Validator {
+                override fun isValid(text: CharSequence?): Boolean {
+                    val validas = actaViewModel.callesStrings.value ?: emptyList()
+                    return validas.any { it.equals(text?.toString(), ignoreCase = true) }
+                }
+                override fun fixText(invalidText: CharSequence?): CharSequence {
+                    return ""
+                }
+            })
+        } else {
+            // Entrada libre
+            autoCompleteCalle.setValidator(null)
         }
     }
 
@@ -724,7 +860,8 @@ class TestigosFragment : Fragment() {
     // =========================================================
     private fun configurarAutoCompleteLocalidad(
         autoCompleteView: MaterialAutoCompleteTextView,
-        nombresLocalidades: List<String>
+        nombresLocalidades: List<String>,
+        numeroTestigo: Int
     ) {
         val autoFilterUpper = InputFilter.AllCaps()
         val adapterLocalidad = crearAdapterLimitado(nombresLocalidades)
@@ -757,6 +894,7 @@ class TestigosFragment : Fragment() {
                 if (textoIngresado.isNotEmpty()) {
                     autoCompleteView.setText(textoIngresado)
                 }
+                configurarValidacionCalle(numeroTestigo)
             }
         }
     }
@@ -776,6 +914,7 @@ class TestigosFragment : Fragment() {
 
         binding.autoCompleteTestigo1Pais.setText(if (actaViewModel.Testigo1Pais.isEmpty()) "ARGENTINA" else actaViewModel.Testigo1Pais, false)
         binding.autoCompleteTestigo1Provincia.setText(if (actaViewModel.Testigo1Provincia.isEmpty()) "BUENOS AIRES" else actaViewModel.Testigo1Provincia, false)
+        binding.autoCompleteTestigo1Partido.setText(if (actaViewModel.Testigo1Partido.isEmpty()) "CHIVILCOY" else actaViewModel.Testigo1Partido, false)
         binding.autoCompleteTestigo1Localidad.setText(if (actaViewModel.Testigo1Localidad.isEmpty()) "CHIVILCOY" else actaViewModel.Testigo1Localidad, false)
 
         binding.etTestigo1Calle.setText(actaViewModel.Testigo1Calle, false)
@@ -787,33 +926,39 @@ class TestigosFragment : Fragment() {
         binding.etTestigo2Dni.setText(actaViewModel.Testigo2Dni)
         binding.etTestigo2Nombre.setText(actaViewModel.Testigo2Nombre)
         binding.autoCompleteTestigo2Pais.setText(if (actaViewModel.Testigo2Pais.isEmpty()) "ARGENTINA" else actaViewModel.Testigo2Pais, false)
-        binding.autoCompleteTestigo2Provincia.setText(actaViewModel.Testigo2Provincia, false)
+        binding.autoCompleteTestigo2Provincia.setText(if (actaViewModel.Testigo2Provincia.isEmpty()) "BUENOS AIRES" else actaViewModel.Testigo2Provincia, false)
+        binding.autoCompleteTestigo2Partido.setText(if (actaViewModel.Testigo2Partido.isEmpty()) "CHIVILCOY" else actaViewModel.Testigo2Partido, false)
+        binding.autoCompleteTestigo2Localidad.setText(if (actaViewModel.Testigo2Localidad.isEmpty()) "CHIVILCOY" else actaViewModel.Testigo2Localidad, false)
 
         binding.etTestigo2Calle.setText(actaViewModel.Testigo2Calle, false)
         binding.etTestigo2CalleNro.setText(actaViewModel.Testigo2CalleNro)
 
-        binding.autoCompleteTestigo2Localidad.setText(actaViewModel.Testigo2Localidad, false)
         binding.etTestigo2Cp.setText(if (actaViewModel.Testigo2Cp.isEmpty()) "6620" else actaViewModel.Testigo2Cp)
+        
+        configurarValidacionCalle(1)
+        configurarValidacionCalle(2)
     }
 
     // --- FUNCIÓN DE ACTUALIZACIÓN DEL CARD RESUMEN ---
     private fun actualizarTextoResumenUbicacion() {
         val pais = binding.autoCompleteTestigo1Pais.text.toString().trim()
         val prov = binding.autoCompleteTestigo1Provincia.text.toString().trim()
+        val part = binding.autoCompleteTestigo1Partido.text.toString().trim()
         val loc = binding.autoCompleteTestigo1Localidad.text.toString().trim()
         val cp = binding.etTestigo1Cp.text.toString().trim()
 
-        binding.tvUbicacionResumenT1.text = "$loc, $prov, $pais (CP $cp)"
+        binding.tvUbicacionResumenT1.text = "$loc ($part), $prov, $pais (CP $cp)"
     }
 
     // --- FUNCIÓN DE ACTUALIZACIÓN DEL CARD RESUMEN ---
     private fun actualizarTextoResumenUbicacionT2() {
         val pais = binding.autoCompleteTestigo2Pais.text.toString().trim()
         val prov = binding.autoCompleteTestigo2Provincia.text.toString().trim()
+        val part = binding.autoCompleteTestigo2Partido.text.toString().trim()
         val loc = binding.autoCompleteTestigo2Localidad.text.toString().trim()
         val cp = binding.etTestigo2Cp.text.toString().trim()
 
-        binding.tvUbicacionResumenT2.text = "$loc, $prov, $pais (CP $cp)"
+        binding.tvUbicacionResumenT2.text = "$loc ($part), $prov, $pais (CP $cp)"
     }
 
 
@@ -825,6 +970,7 @@ class TestigosFragment : Fragment() {
         actaViewModel.Testigo1Nombre = binding.etTestigo1Nombre.text.toString().trim()
         actaViewModel.Testigo1Pais = binding.autoCompleteTestigo1Pais.text.toString().trim()
         actaViewModel.Testigo1Provincia = binding.autoCompleteTestigo1Provincia.text.toString().trim()
+        actaViewModel.Testigo1Partido = binding.autoCompleteTestigo1Partido.text.toString().trim()
         actaViewModel.Testigo1Calle = binding.etTestigo1Calle.text.toString().trim()
         actaViewModel.Testigo1CalleNro = binding.etTestigo1CalleNro.text.toString().trim()
         actaViewModel.Testigo1Localidad = binding.autoCompleteTestigo1Localidad.text.toString().trim()
@@ -835,6 +981,7 @@ class TestigosFragment : Fragment() {
         actaViewModel.Testigo2Nombre = binding.etTestigo2Nombre.text.toString().trim()
         actaViewModel.Testigo2Pais = binding.autoCompleteTestigo2Pais.text.toString().trim()
         actaViewModel.Testigo2Provincia = binding.autoCompleteTestigo2Provincia.text.toString().trim()
+        actaViewModel.Testigo2Partido = binding.autoCompleteTestigo2Partido.text.toString().trim()
 
         actaViewModel.Testigo2Calle = binding.etTestigo2Calle.text.toString().trim()
         actaViewModel.Testigo2CalleNro = binding.etTestigo2CalleNro.text.toString().trim()

@@ -14,6 +14,7 @@ data class DatosTransitoDto(
     @SerializedName("id_deposito") val idDeposito: Int? = null,
     @SerializedName("perito_verificador") val peritoVerificador: String? = null,
     @SerializedName("observaciones_pericia") val observacionesPericia: String? = null,
+    @SerializedName("firma_perito") val firmaPerito: String? = null,
     @SerializedName("alcoholemia") val alcoholemia: AlcoholemiaDto?,
     @SerializedName("secuestro") val secuestro: SecuestroDto?,
     @SerializedName("bienes_retenidos") val bienesRetenidos: List<BienRetenidoDto> = emptyList()

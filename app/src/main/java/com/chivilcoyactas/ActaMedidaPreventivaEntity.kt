@@ -28,5 +28,7 @@ data class ActaMedidaPreventivaEntity(
     val peritoVerificador: String? = null,
     val idPeritoVerificador: Int? = null,
     val observacionesPericia: String? = null,
-    val esSecuestroDerivado: Boolean = false
+    val esSecuestroDerivado: Boolean = false,
+    val firmaPeritoPath: String? = null,
+    val firmaPeritoBase64: String? = null
 )

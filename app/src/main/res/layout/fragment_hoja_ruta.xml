@@ -70,21 +70,9 @@
                 android:src="@android:drawable/stat_notify_sync"
                 app:tint="?attr/colorPrimary"
                 android:contentDescription="Actualizar" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnNuevaActa"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="NUEVA ACTA"
-                android:textSize="12sp"
-                app:icon="@android:drawable/ic_input_add"
-                android:backgroundTint="#33BB66"
-                app:cornerRadius="8dp" />
         </LinearLayout>
     </RelativeLayout>
 
-    <!-- Barra de Búsqueda -->
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/tilBuscar"
         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
@@ -131,5 +119,19 @@
                 android:text="No tenés borradores pendientes"
                 android:textStyle="bold" />
         </LinearLayout>
+
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/fabNuevaActa"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="24dp"
+            android:text="NUEVA ACTA"
+            android:textColor="@android:color/white"
+            app:icon="@android:drawable/ic_input_add"
+            app:iconTint="@android:color/white"
+            android:backgroundTint="#33BB66"
+            app:elevation="6dp" />
+
     </FrameLayout>
 </LinearLayout>

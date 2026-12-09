@@ -110,6 +110,14 @@ class InfractorFragment : Fragment() {
             listaProvinciasCached = lista
         }
 
+        actaViewModel.partidosStrings.observe(viewLifecycleOwner) { lista ->
+            // Cache de partidos si es necesario
+        }
+
+        actaViewModel.localidadesStrings.observe(viewLifecycleOwner) { lista ->
+            // Cache de localidades si es necesario
+        }
+
         actaViewModel.todosLosRolesInvolucrado.observe(viewLifecycleOwner) { roles ->
             renderizarVinculosChips(roles)
         }
@@ -261,9 +269,12 @@ class InfractorFragment : Fragment() {
                 calle = actaViewModel.calleInfractor,
                 altura = actaViewModel.alturaInfractor,
                 provincia = actaViewModel.provinciaInfractor,
+                partido = actaViewModel.partidoInfractor,
                 localidad = actaViewModel.localidadInfractor,
                 cp = actaViewModel.cpInfractor,
+                idPais = actaViewModel.idPaisInfractor,
                 idProvincia = actaViewModel.idProvinciaInfractor,
+                idPartido = actaViewModel.idPartidoInfractor,
                 idLocalidad = actaViewModel.idLocalidadInfractor,
                 tipoVinculo = "INFRACTOR"
             )
@@ -399,8 +410,12 @@ class InfractorFragment : Fragment() {
         item.autoCompleteProvincia.tag = datos.idProvincia
         item.autoCompletePais.setText(datos.pais.ifEmpty { "ARGENTINA" }, false)
         item.autoCompletePais.tag = datos.idPais ?: 32
+        
+        item.autoCompletePartido.setText(datos.partido.ifEmpty { "CHIVILCOY" }, false)
+        item.autoCompletePartido.tag = datos.idPartido ?: (if (datos.partido == "CHIVILCOY") 1 else null)
+        
         item.autoCompleteLocalidad.setText(locInicial, false)
-        item.autoCompleteLocalidad.tag = datos.idLocalidad
+        item.autoCompleteLocalidad.tag = datos.idLocalidad ?: (if (locInicial == "CHIVILCOY") 1 else null)
         item.etCP.setText(datos.cp.ifEmpty { "6620" })
 
         val autoFilterUpper = InputFilter.AllCaps()
@@ -420,19 +435,6 @@ class InfractorFragment : Fragment() {
         // Forzamos que sea editable y muestre el teclado normalmente como en Testigos.kt
         item.etCalle.keyListener = android.text.method.TextKeyListener.getInstance()
         item.etCalle.threshold = 1
-        
-        item.etCalle.setOnClickListener { 
-            (item.etCalle as? AutoCompleteTextView)?.showDropDown()
-        }
-        item.etCalle.setOnFocusChangeListener { view, hasFocus ->
-            if (hasFocus) {
-                (item.etCalle as? AutoCompleteTextView)?.showDropDown()
-                ejecutarAutoScroll(view)
-                view.setBackgroundResource(R.drawable.bg_edittext_focused)
-            } else {
-                view.setBackgroundResource(0)
-            }
-        }
 
         item.etCalle.setOnItemClickListener { _, _, _, _ ->
             item.etCalleNro.requestFocus()
@@ -483,21 +485,31 @@ class InfractorFragment : Fragment() {
         }
 
         val actualizarResumen = {
-            val pa = item.autoCompletePais.text.toString()
-            val p = item.autoCompleteProvincia.text.toString()
-            val l = item.autoCompleteLocalidad.text.toString()
+            val pa = item.autoCompletePais.text.toString().uppercase()
+            val pr = item.autoCompleteProvincia.text.toString().uppercase()
+            val p = item.autoCompletePartido.text.toString().uppercase()
+            val l = item.autoCompleteLocalidad.text.toString().uppercase()
             val c = item.etCP.text.toString()
-            item.tvUbicacionResumen.text = "$l, $p, $pa (CP $c)"
+            item.tvUbicacionResumen.text = "$l, $p, $pr, $pa (CP $c)"
         }
 
         actualizarResumen()
+        configurarValidacionCalle(item)
+
+        // Helper para cargar y configurar partidos
+        fun cargarPartidos(provId: Int) {
+            lifecycleScope.launch {
+                val partidos = AppDatabase.getDatabase(requireContext()).catalogoDao().obtenerPartidosPorProvincia(provId)
+                val nombresPartidos = partidos.map { it.nombre.uppercase() }
+                val adapterPartido = crearAdapterLimitado(nombresPartidos)
+                item.autoCompletePartido.setAdapter(adapterPartido)
+            }
+        }
 
         // Helper para cargar y configurar localidades
-        fun cargarLocalidades(provNombre: String) {
+        fun cargarLocalidades(partId: Int) {
             lifecycleScope.launch {
-                val objetoProvincia = actaViewModel.todasLasProvincias.value?.find { it.nombre.equals(provNombre, ignoreCase = true) }
-                val provinciaId = objetoProvincia?.id ?: 0
-                val localidades = AppDatabase.getDatabase(requireContext()).catalogoDao().obtenerLocalidadesPorProvincia(provinciaId)
+                val localidades = AppDatabase.getDatabase(requireContext()).catalogoDao().obtenerLocalidadesPorPartido(partId)
                 val nombresLocalidades = localidades.map { it.nombre.uppercase() }
                 
                 val adapterLocalidad = crearAdapterLimitado(nombresLocalidades)
@@ -529,6 +541,8 @@ class InfractorFragment : Fragment() {
             
             item.autoCompleteProvincia.setText("", false)
             item.autoCompleteProvincia.tag = null
+            item.autoCompletePartido.setText("", false)
+            item.autoCompletePartido.tag = null
             item.autoCompleteLocalidad.setText("", false)
             item.autoCompleteLocalidad.tag = null
             
@@ -544,6 +558,8 @@ class InfractorFragment : Fragment() {
                 item.autoCompletePais.tag = null
                 item.autoCompleteProvincia.setText("", false)
                 item.autoCompleteProvincia.tag = null
+                item.autoCompletePartido.setText("", false)
+                item.autoCompletePartido.tag = null
                 item.autoCompleteLocalidad.setText("", false)
                 item.autoCompleteLocalidad.tag = null
             }
@@ -558,18 +574,24 @@ class InfractorFragment : Fragment() {
             val dropHeight = (200 * resources.displayMetrics.density).toInt()
             item.autoCompleteProvincia.dropDownHeight = dropHeight
             item.autoCompleteLocalidad.dropDownHeight = dropHeight
+            item.autoCompletePartido.dropDownHeight = dropHeight
         }
 
-        // Si es la carga inicial y el campo está vacío, nos aseguramos de cargar localidades de BA
-        if (item.autoCompleteProvincia.text.toString().uppercase() == "BUENOS AIRES") {
-            cargarLocalidades("BUENOS AIRES")
-        }
+        // 🚀 CARGA INICIAL DE CATÁLOGOS BASADA EN IDs (para Borradores) o DEFAULTS
+        val idProvParaPartidos = (item.autoCompleteProvincia.tag as? Int) ?: 1
+        cargarPartidos(idProvParaPartidos)
+        
+        val idPartParaLocalidades = (item.autoCompletePartido.tag as? Int) ?: 1
+        cargarLocalidades(idPartParaLocalidades)
 
         item.autoCompleteProvincia.doAfterTextChanged {
             if (item.autoCompleteProvincia.hasFocus()) {
                 item.autoCompleteProvincia.tag = null
+                item.autoCompletePartido.setText("", false)
+                item.autoCompletePartido.tag = null
                 item.autoCompleteLocalidad.setText("", false)
                 item.autoCompleteLocalidad.tag = null
+                configurarValidacionCalle(item)
             }
             actualizarResumen()
         }
@@ -586,21 +608,51 @@ class InfractorFragment : Fragment() {
             binding.containerVinculos.requestFocus()
         }
 
-        // Carga inicial de localidades para la provincia actual
-        cargarLocalidades(provInicial)
-
         item.autoCompleteProvincia.setOnItemClickListener { parent, _, position, _ ->
             val provSeleccionada = parent.getItemAtPosition(position).toString().uppercase()
             val objetoProvincia = actaViewModel.todasLasProvincias.value?.find { it.nombre.equals(provSeleccionada, ignoreCase = true) }
-            item.autoCompleteProvincia.tag = objetoProvincia?.id
+            val provId = objetoProvincia?.id ?: 0
+            item.autoCompleteProvincia.tag = provId
             
+            item.autoCompletePartido.setText("", false)
+            item.autoCompletePartido.tag = null
             item.autoCompleteLocalidad.setText("", false)
             item.autoCompleteLocalidad.tag = null
-            cargarLocalidades(provSeleccionada)
+            
+            cargarPartidos(provId)
             actualizarResumen()
-            // Al seleccionar provincia, pasar foco a localidad
-            item.autoCompleteLocalidad.requestFocus()
-            (item.autoCompleteLocalidad as? AutoCompleteTextView)?.showDropDown()
+            item.autoCompletePartido.requestFocus()
+            (item.autoCompletePartido as? AutoCompleteTextView)?.showDropDown()
+        }
+
+        // 3. Configuración de PARTIDOS
+        item.autoCompletePartido.doAfterTextChanged {
+            if (item.autoCompletePartido.hasFocus()) {
+                item.autoCompletePartido.tag = null
+                item.autoCompleteLocalidad.setText("", false)
+                item.autoCompleteLocalidad.tag = null
+                configurarValidacionCalle(item)
+            }
+            actualizarResumen()
+        }
+
+        item.autoCompletePartido.setOnItemClickListener { parent, _, position, _ ->
+            val partSeleccionado = parent.getItemAtPosition(position).toString().uppercase()
+            lifecycleScope.launch {
+                val provId = (item.autoCompleteProvincia.tag as? Int) ?: 0
+                val partidos = AppDatabase.getDatabase(requireContext()).catalogoDao().obtenerPartidosPorProvincia(provId)
+                val objetoPartido = partidos.find { it.nombre.equals(partSeleccionado, ignoreCase = true) }
+                val partId = objetoPartido?.id ?: 0
+                item.autoCompletePartido.tag = partId
+                
+                item.autoCompleteLocalidad.setText("", false)
+                item.autoCompleteLocalidad.tag = null
+                cargarLocalidades(partId)
+                configurarValidacionCalle(item)
+                actualizarResumen()
+                item.autoCompleteLocalidad.requestFocus()
+                (item.autoCompleteLocalidad as? AutoCompleteTextView)?.showDropDown()
+            }
         }
 
         // 3. Configuración de LOCALIDADES (Combo dinámico - Editable)
@@ -612,6 +664,7 @@ class InfractorFragment : Fragment() {
             // Si el usuario cambia el texto manualmente, el ID del catálogo ya no es válido
             if (item.autoCompleteLocalidad.hasFocus()) {
                 item.autoCompleteLocalidad.tag = null
+                configurarValidacionCalle(item)
             }
             actualizarResumen()
         }
@@ -627,9 +680,9 @@ class InfractorFragment : Fragment() {
             val locSeleccionada = parent.getItemAtPosition(position).toString().uppercase()
             
             lifecycleScope.launch {
-                val provinciaId = (item.autoCompleteProvincia.tag as? Int) ?: 0
+                val partidoId = (item.autoCompletePartido.tag as? Int) ?: 0
                 val dao = AppDatabase.getDatabase(requireContext()).catalogoDao()
-                val localidades = dao.obtenerLocalidadesPorProvincia(provinciaId)
+                val localidades = dao.obtenerLocalidadesPorPartido(partidoId)
                 val objetoLocalidad = localidades.find { it.nombre.equals(locSeleccionada, ignoreCase = true) }
                 
                 if (objetoLocalidad != null) {
@@ -646,6 +699,7 @@ class InfractorFragment : Fragment() {
                     item.etCP.setText("6620")
                 }
                 
+                configurarValidacionCalle(item)
                 actualizarResumen()
                 // Al seleccionar localidad, pasar foco a CP
                 item.etCP.requestFocus()
@@ -675,6 +729,7 @@ class InfractorFragment : Fragment() {
             item.etCalleNro to null,
             item.autoCompletePais to null,
             item.autoCompleteProvincia to null,
+            item.autoCompletePartido to null,
             item.autoCompleteLocalidad to null,
             item.etCP to null
         )
@@ -700,6 +755,17 @@ class InfractorFragment : Fragment() {
                     view.setBackgroundResource(R.drawable.bg_edittext_focused)
                 } else {
                     view.setBackgroundResource(0)
+                    // Normalización a MAYÚSCULAS para AutoCompleteTextView (Calles, Localidades, etc.)
+                    if (view is AutoCompleteTextView) {
+                        val texto = view.text.toString().trim().uppercase()
+                        if (texto.isNotEmpty() && view.text.toString() != texto) {
+                            view.setText(texto, false)
+                        }
+                        // Disparar validación de calle si corresponde
+                        if (view == item.autoCompletePartido || view == item.autoCompleteLocalidad) {
+                            configurarValidacionCalle(item)
+                        }
+                    }
                 }
             }
         }
@@ -751,10 +817,12 @@ class InfractorFragment : Fragment() {
                     altura = item.etCalleNro.text.toString(),
                     pais = item.autoCompletePais.text.toString(),
                     provincia = item.autoCompleteProvincia.text.toString(),
+                    partido = item.autoCompletePartido.text.toString(),
                     localidad = item.autoCompleteLocalidad.text.toString(),
                     cp = item.etCP.text.toString(),
                     idPais = (item.autoCompletePais.tag as? Int),
                     idProvincia = (item.autoCompleteProvincia.tag as? Int),
+                    idPartido = (item.autoCompletePartido.tag as? Int),
                     idLocalidad = (item.autoCompleteLocalidad.tag as? Int)
                 )
                 nuevosDatosMap[rolOriginal] = persona
@@ -773,6 +841,8 @@ class InfractorFragment : Fragment() {
                 actaViewModel.alturaInfractor = primeraPersona.altura
                 actaViewModel.provinciaInfractor = primeraPersona.provincia
                 actaViewModel.idProvinciaInfractor = primeraPersona.idProvincia
+                actaViewModel.partidoInfractor = primeraPersona.partido
+                actaViewModel.idPartidoInfractor = primeraPersona.idPartido
                 actaViewModel.paisInfractor = primeraPersona.pais
                 actaViewModel.idPaisInfractor = primeraPersona.idPais
                 actaViewModel.localidadInfractor = primeraPersona.localidad
@@ -790,6 +860,7 @@ class InfractorFragment : Fragment() {
             actaViewModel.calleInfractor = ""
             actaViewModel.alturaInfractor = ""
             actaViewModel.idProvinciaInfractor = null
+            actaViewModel.idPartidoInfractor = null
             actaViewModel.idLocalidadInfractor = null
         }
     }
@@ -831,6 +902,28 @@ class InfractorFragment : Fragment() {
         } catch (e: Exception) {
             Log.e("SCANNER", "Error al parsear DNI: ${e.message}")
             Toast.makeText(requireContext(), "Error al leer datos del DNI", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun configurarValidacionCalle(item: ItemDatosVinculoBinding) {
+        val partido = item.autoCompletePartido.text.toString()
+        val localidad = item.autoCompleteLocalidad.text.toString()
+        val autoCompleteCalle = item.etCalle
+
+        if (partido.equals("CHIVILCOY", ignoreCase = true) && localidad.equals("CHIVILCOY", ignoreCase = true)) {
+            // Validación estricta contra catálogo de calles
+            autoCompleteCalle.setValidator(object : android.widget.AutoCompleteTextView.Validator {
+                override fun isValid(text: CharSequence?): Boolean {
+                    val validas = actaViewModel.callesStrings.value ?: emptyList()
+                    return validas.any { it.equals(text?.toString(), ignoreCase = true) }
+                }
+                override fun fixText(invalidText: CharSequence?): CharSequence {
+                    return ""
+                }
+            })
+        } else {
+            // Entrada libre para otras localidades
+            autoCompleteCalle.setValidator(null)
         }
     }
 

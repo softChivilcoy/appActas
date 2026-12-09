@@ -116,17 +116,55 @@ class SecuestroFragment : Fragment() {
             (activity as? MainActivity)?.hideKeyboard()
             false
         }
+
+        binding.btnTodosBueno.setOnClickListener { marcarTodoComo("B") }
+        binding.btnTodosMalo.setOnClickListener { marcarTodoComo("M") }
+    }
+
+    private fun marcarTodoComo(estado: String) {
+        mapaViewsCampos.values.forEach { view ->
+            if (view is LinearLayout) {
+                val rgPosee = view.findViewWithTag<RadioGroup>("rgPosee")
+                val rgEstado = view.findViewWithTag<RadioGroup>("rgEstado")
+
+                if (rgPosee != null && rgEstado != null) {
+                    // Primero marcar que SI posee el elemento
+                    val rbSi = rgPosee.getChildAt(0) as? RadioButton
+                    if (rbSi?.isChecked == false) {
+                        rbSi.isChecked = true
+                    }
+
+                    // Luego marcar el estado (Bueno o Malo)
+                    val index = if (estado == "B") 0 else 1
+                    val rbEstado = rgEstado.getChildAt(index) as? RadioButton
+                    rbEstado?.isChecked = true
+                }
+            }
+        }
+        Toast.makeText(requireContext(), "Se marcaron todos como $estado", Toast.LENGTH_SHORT).show()
     }
 
     private fun cargarChecklistDinamico() {
-        val tipoVehiculoId = actaViewModel.idTipoVehiculoSeleccionado ?: 0
-
         lifecycleScope.launch(Dispatchers.IO) {
             val db = AppDatabase.getDatabase(requireContext())
+            
+            // 1. Obtener ID del ViewModel
+            var tipoVehiculoId = actaViewModel.idTipoVehiculoSeleccionado ?: 0
+            
+            // 2. Si el ID es 0, intentamos recuperarlo por el nombre (Plan B)
+            if (tipoVehiculoId == 0 && actaViewModel.tipoVehiculo.isNotEmpty()) {
+                val tipoEntity = db.catalogoDao().obtenerTiposVehiculos()
+                    .find { it.nombre.equals(actaViewModel.tipoVehiculo, ignoreCase = true) }
+                tipoVehiculoId = tipoEntity?.id ?: 0
+                actaViewModel.idTipoVehiculoSeleccionado = tipoVehiculoId
+            }
+
+            // 3. Cargar checklist específico
             var itemsChecklist = db.catalogoDao().obtenerChecklistPorTipoVehiculo(tipoVehiculoId)
 
-            // FALLBACK DE SEGURIDAD:
+            // FALLBACK DE SEGURIDAD: Solo si realmente no hay nada configurado para este tipo
             if (itemsChecklist.isEmpty()) {
+                android.util.Log.w("SecuestroFragment", "Checklist vacío para ID $tipoVehiculoId, usando todos.")
                 itemsChecklist = db.catalogoDao().obtenerTodosLosChecklist()
             }
 

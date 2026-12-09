@@ -238,7 +238,7 @@ class ImpresoraTermica {
             
             // 1. Prioridad: Firma capturada en el acta actual
             var imprimioFirma = false
-            /*if (!acta.firmaInspectorPath.isNullOrEmpty()) {
+            if (!acta.firmaInspectorPath.isNullOrEmpty()) {
                 try {
                     val bitmapFirma = BitmapFactory.decodeFile(acta.firmaInspectorPath)
                     if (bitmapFirma != null) {
@@ -276,7 +276,7 @@ class ImpresoraTermica {
                         e.printStackTrace()
                     }
                 }
-            }*/
+            }
 
             os.write(byteArrayOf(0x1B, 0x45, 0x01)) // Negrita ON
             os.write("FIRMADO DIGITALMENTE POR:\n".toByteArray())

@@ -49,6 +49,9 @@ object ActaMapeador {
             esOperativo = acta.esOperativo,
 
             ejidoUrbano = acta.ejidoUrbano,
+            idProvincia = acta.idProvincia,
+            idPartido = acta.idPartido,
+            idLocalidad = acta.idLocalidad,
             nombreCalle = acta.nombreCalle,
             alturaCalle = acta.alturaCalle,
             detallePiso = acta.detallePiso,
@@ -73,6 +76,7 @@ object ActaMapeador {
                 dni = it.dni,
                 pais = it.idPais?.toString() ?: it.pais ?: "ARGENTINA", // 🚀 AGREGADO
                 provincia = it.idProvincia?.toString() ?: it.provincia,
+                partido = it.idPartido?.toString() ?: it.partido, // 🚀 AGREGADO
                 localidad = it.idLocalidad?.toString() ?: it.localidad,
                 cp = it.cp,
                 calle = it.idCalle?.toString() ?: it.calle,
@@ -101,6 +105,7 @@ object ActaMapeador {
                 paisOriginal = it.idPaisOriginal?.toString() ?: it.paisOriginal ?: "ARGENTINA", // 🚀 AGREGADO
                 domicilioOriginal = it.idCalleOriginal?.toString() ?: it.domicilioOriginal,
                 provinciaOriginal = it.idProvinciaOriginal?.toString() ?: it.provinciaOriginal, // 🚀 AGREGADO
+                partidoOriginal = it.idPartidoOriginal?.toString() ?: it.partidoOriginal ?: "CHIVILCOY", // 🚀 AGREGADO
                 localidadOriginal = it.idLocalidadOriginal?.toString() ?: it.localidadOriginal,
                 calleOriginal = it.calleOriginal,
                 alturaCalle = it.alturaCalle, // 🚀 NUEVO
@@ -185,6 +190,8 @@ object ActaMapeador {
                 idDeposito = dbData.medidasPreventivas?.idDeposito,
                 peritoVerificador = dbData.medidasPreventivas?.idPeritoVerificador?.toString() ?: dbData.medidasPreventivas?.peritoVerificador,
                 observacionesPericia = dbData.medidasPreventivas?.observacionesPericia,
+                firmaPerito = dbData.medidasPreventivas?.firmaPeritoPath?.let { convertirArchivoABase64(it) } 
+                              ?: dbData.medidasPreventivas?.firmaPeritoBase64,
                 alcoholemia = alcoholemiaDto,
                 secuestro = secuestroDto,
                 bienesRetenidos = listaBienesDto

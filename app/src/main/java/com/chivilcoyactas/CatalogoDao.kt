@@ -28,6 +28,9 @@ interface CatalogoDao {
     @Query("DELETE FROM local_tipo_provincias")
     suspend fun vaciarProvincias()
 
+    @Query("DELETE FROM local_tipo_partidos")
+    suspend fun vaciarPartidos()
+
     @Query("DELETE FROM local_paises")
     suspend fun vaciarPaises()
 
@@ -82,6 +85,9 @@ interface CatalogoDao {
     suspend fun insertarProvincias(lista: List<TipoProvinciaEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarPartidos(lista: List<TipoPartidoEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertarPaises(lista: List<PaisEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -123,6 +129,7 @@ interface CatalogoDao {
         marcas: List<TipoMarcaEntity>,
         modelos: List<TipoModeloEntity>,
         provincias: List<TipoProvinciaEntity>,
+        partidos: List<TipoPartidoEntity>,
         paises: List<PaisEntity>,
         localidades: List<TipoLocalidadEntity>,
         cpostales: List<TipoCpostalEntity>,
@@ -142,6 +149,7 @@ interface CatalogoDao {
         vaciarMarcas()
         vaciarModelos()
         vaciarProvincias()
+        vaciarPartidos()
         vaciarPaises()
         vaciarLocalidades()
         vaciarCpostal()
@@ -161,6 +169,7 @@ interface CatalogoDao {
         insertarMarcas(marcas)
         insertarModelos(modelos)
         insertarProvincias(provincias)
+        insertarPartidos(partidos)
         insertarPaises(paises)
         insertarLocalidades(localidades)
         insertarCpostales(cpostales)
@@ -199,6 +208,9 @@ interface CatalogoDao {
     @Query("SELECT * FROM local_tipo_provincias WHERE paisId = :paisId ORDER BY nombre ASC")
     suspend fun obtenerProvinciasPorPais(paisId: Int): List<TipoProvinciaEntity>
 
+    @Query("SELECT * FROM local_tipo_partidos WHERE provinciaId = :provinciaId ORDER BY nombre ASC")
+    suspend fun obtenerPartidosPorProvincia(provinciaId: Int): List<TipoPartidoEntity>
+
     @Query("SELECT * FROM local_tipo_localidades ORDER BY nombre ASC")
     suspend fun obtenerTodasLasLocalidades(): List<TipoLocalidadEntity>
 
@@ -207,6 +219,9 @@ interface CatalogoDao {
 
     @Query("SELECT * FROM local_tipo_localidades WHERE provinciaid = :provinciaId ORDER BY nombre ASC")
     suspend fun obtenerLocalidadesPorProvincia(provinciaId: Int): List<TipoLocalidadEntity>
+
+    @Query("SELECT * FROM local_tipo_localidades WHERE partidoId = :partidoId ORDER BY nombre ASC")
+    suspend fun obtenerLocalidadesPorPartido(partidoId: Int): List<TipoLocalidadEntity>
 
     @Query("SELECT * FROM local_tipo_cpostales WHERE localidadId = :localidadId ORDER BY codigo ASC")
     suspend fun obtenerCpostalPorLocalidad(localidadId: Int): List<TipoCpostalEntity>
@@ -248,8 +263,11 @@ interface CatalogoDao {
     @Query("SELECT * FROM depositos ORDER BY nombre ASC")
     suspend fun obtenerDepositos(): List<DepositoEntity>
 
-    @Query("SELECT * FROM inspectores WHERE reparticionId = :reparticionId ORDER BY nombreCompleto ASC")
+    @Query("SELECT * FROM inspectores WHERE reparticionId = :reparticionId OR reparticionId IS NULL ORDER BY nombreCompleto ASC")
     suspend fun obtenerInspectoresPorReparticion(reparticionId: Int): List<InspectorEntity>
+
+    @Query("SELECT * FROM inspectores GROUP BY id ORDER BY nombreCompleto ASC")
+    suspend fun obtenerTodosLosInspectores(): List<InspectorEntity>
 
     // --- 5. EJIDO URBANO (POLÍGONO) ---
 

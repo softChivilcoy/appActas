@@ -49,11 +49,13 @@ data class PersonaVinculada(
     var calle: String = "",
     var altura: String = "",
     var provincia: String = "BUENOS AIRES",
+    var partido: String = "CHIVILCOY",
     var localidad: String = "CHIVILCOY",
     var cp: String = "6620",
     var pais: String = "ARGENTINA",
     var idCalle: Int? = null,
     var idProvincia: Int? = null,
+    var idPartido: Int? = null,
     var idLocalidad: Int? = null,
     var idPais: Int? = 32,
     var tipoVinculo: String? = null,
@@ -75,6 +77,9 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var firmaInspectorPath: String? = null
     var firmaInspectorUrlRemota: String? = null
     var firmaInspectorBase64: String? = null
+    var firmaPeritoPath: String? = null
+    var firmaPeritoBase64: String? = null
+    var firmaPeritoUrlRemota: String? = null
     var infractorSeNiegaAFirmar: Boolean = false
     val refreshFirmas = MutableLiveData<Boolean>()
     var procTipoInmueble: String = ""
@@ -96,6 +101,9 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _provinciasStrings = MutableLiveData<List<String>>()
     val provinciasStrings: LiveData<List<String>> get() = _provinciasStrings
+
+    private val _partidosStrings = MutableLiveData<List<String>>()
+    val partidosStrings: LiveData<List<String>> get() = _partidosStrings
 
     private val _localidadesStrings = MutableLiveData<List<String>>()
     val localidadesStrings: LiveData<List<String>> get() = _localidadesStrings
@@ -121,6 +129,12 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     private val _todasLasProvincias = MutableLiveData<List<TipoProvinciaEntity>>()
     val todasLasProvincias: LiveData<List<TipoProvinciaEntity>> get() = _todasLasProvincias
 
+    private val _todosLosPartidos = MutableLiveData<List<TipoPartidoEntity>>()
+    val todosLosPartidos: LiveData<List<TipoPartidoEntity>> get() = _todosLosPartidos
+
+    private val _todasLasLocalidades = MutableLiveData<List<TipoLocalidadEntity>>()
+    val todasLasLocalidades: LiveData<List<TipoLocalidadEntity>> get() = _todasLasLocalidades
+
     private val _todosLosRolesInvolucrado = MutableLiveData<List<TipoRolInvolucradoEntity>>()
     val todosLosRolesInvolucrado: LiveData<List<TipoRolInvolucradoEntity>> get() = _todosLosRolesInvolucrado
 
@@ -145,9 +159,17 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 _todasLasProvincias.postValue(entities)
                 _provinciasStrings.postValue(entities.map { it.nombre.uppercase() })
             }
+            if (_partidosStrings.value.isNullOrEmpty()) {
+                val provId = idProvincia ?: 1
+                val entities = catalogoDao.obtenerPartidosPorProvincia(provId)
+                _todosLosPartidos.postValue(entities)
+                _partidosStrings.postValue(entities.map { it.nombre.uppercase() })
+            }
             if (_localidadesStrings.value.isNullOrEmpty()) {
-                val locs = catalogoDao.obtenerTodasLasLocalidades().map { it.nombre.uppercase() }
-                _localidadesStrings.postValue(locs)
+                val partId = idPartido ?: 1
+                val entities = catalogoDao.obtenerLocalidadesPorPartido(partId)
+                _todasLasLocalidades.postValue(entities)
+                _localidadesStrings.postValue(entities.map { it.nombre.uppercase() })
             }
             if (_tiposVehiculoStrings.value.isNullOrEmpty()) {
                 val entities = catalogoDao.obtenerTiposVehiculos()
@@ -163,6 +185,27 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 _todosLosRolesInvolucrado.postValue(catalogoDao.obtenerTodosLosRolesInvolucrado())
             }
         }
+    }
+
+    /**
+     * 🚀 BARRIDO DE SEGURIDAD: Encola todos los trabajadores de sincronización 
+     * para actas que hayan quedado en estado PENDIENTE en la base de datos local.
+     */
+    fun sincronizarPendientes() {
+        // 🚀 Aprovechamos para limpiar archivos huérfanos al inicio
+        viewModelScope.launch {
+            com.chivilcoyactas.utils.GestionArchivosHelper.ejecutarLimpiezaProfunda(getApplication(), db)
+        }
+
+        val req = OneTimeWorkRequestBuilder<SincronizacionWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            // No pasamos ID para que el Worker ejecute el barrido general
+            .build()
+        WorkManager.getInstance(getApplication()).enqueueUniqueWork(
+            "barrido_sincro_inicial",
+            ExistingWorkPolicy.KEEP,
+            req
+        )
     }
 
     var listaReparticiones: List<ReparticionDto> = emptyList()
@@ -195,6 +238,12 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
 
     var esOperativo: Boolean = false
     var ejidoUrbano: Int = -1
+    var idProvincia: Int? = 1 // Chivilcoy/BA suele ser 1 en tu log
+    var provincia: String = "BUENOS AIRES"
+    var idPartido: Int? = 1
+    var partido: String = "CHIVILCOY"
+    var idLocalidad: Int? = 1
+    var localidad: String = "CHIVILCOY"
     var calle: String = ""
     var altura: Int? = null
     var ubTieneDetalleAdicional: Boolean = false
@@ -249,13 +298,15 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var calleInfractor: String = ""
     var alturaInfractor: String = ""
     var provinciaInfractor: String = "BUENOS AIRES"
+    var partidoInfractor: String = "CHIVILCOY"
     var localidadInfractor: String = "CHIVILCOY"
     var cpInfractor: String = "6620"
     var paisInfractor: String = "ARGENTINA"
     var idCalleInfractor: Int? = null
-    var idProvinciaInfractor: Int? = null
-    var idLocalidadInfractor: Int? = null
-    var idPaisInfractor: Int? = null
+    var idProvinciaInfractor: Int? = 1
+    var idPartidoInfractor: Int? = 1
+    var idLocalidadInfractor: Int? = 1
+    var idPaisInfractor: Int? = 32
     var vinculoLugar: String = ""
 
     var datosPersonasVinculadas: MutableMap<String, PersonaVinculada> = mutableMapOf()
@@ -292,10 +343,12 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                     calle = calleInfractor,
                     altura = alturaInfractor,
                     provincia = provinciaInfractor,
+                    partido = partidoInfractor,
                     localidad = localidadInfractor,
                     cp = cpInfractor,
                     pais = paisInfractor,
                     idProvincia = idProvinciaInfractor,
+                    idPartido = idPartidoInfractor,
                     idLocalidad = idLocalidadInfractor,
                     idCalle = idCalleInfractor,
                     idPais = idPaisInfractor,
@@ -354,18 +407,21 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var idDepositoSeleccionado: Int? = null
     var nombreDepositoSeleccionado: String? = null
     var peritoVerificador: String? = null
+    var peritoLegajo: String? = null
+    var peritoNombreManual: String? = null
     var idPeritoVerificador: Int? = null
     var observacionesPericia: String? = null
     val bienesDescripciones = mutableMapOf<Int, String>()
-    var tipoVehiculoIdSelected: Int = 0
     val inventarioDinamico = mutableMapOf<String, String>()
     var inventarioSecuestro = mutableMapOf<String, String>()
     var incluyoInterior: Boolean = false
 
     var Testigo1Pais: String = "ARGENTINA"
     var Testigo1Provincia: String = "BUENOS AIRES"
+    var Testigo1Partido: String = "CHIVILCOY"
     var Testigo2Pais: String = "ARGENTINA"
     var Testigo2Provincia: String = "BUENOS AIRES"
+    var Testigo2Partido: String = "CHIVILCOY"
     var Testigo1Dni: String = ""
     var Testigo1Nombre: String = ""
     var Testigo1Calle: String = ""
@@ -373,6 +429,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var Testigo1Localidad: String = "CHIVILCOY"
     var Testigo1Cp: String = ""
     var Testigo1IdProvincia: Int? = null
+    var Testigo1IdPartido: Int? = null
     var Testigo1IdLocalidad: Int? = null
     var Testigo1IdPais: Int? = null
     var Testigo1IdCalle: Int? = null
@@ -385,6 +442,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var Testigo2Localidad: String = "CHIVILCOY"
     var Testigo2Cp: String = ""
     var Testigo2IdProvincia: Int? = null
+    var Testigo2IdPartido: Int? = null
     var Testigo2IdLocalidad: Int? = null
     var Testigo2IdPais: Int? = null
     var Testigo2IdCalle: Int? = null
@@ -396,6 +454,8 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var observaciones: String = ""
 
     suspend fun procesarYGuardarBorradores(borradores: List<ActaBorradorDto>) = withContext(Dispatchers.IO) {
+        val todosLosTiposActa = catalogoDao.obtenerTodosLosTiposActa()
+
         // Determinamos el tipo de formulario que estamos sincronizando basándonos en los borradores que llegan
         // Si no hay borradores, usamos el tipo de formulario actual del ViewModel.
         val tipoSincronizado = if (borradores.isNotEmpty()) {
@@ -419,7 +479,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
             if (!idsNuevos.contains(idServ)) {
                 val idLocal = db.actaDao().buscarIdLocalPorServer(idServ)
                 if (idLocal != null) {
-                    db.actaDao().eliminarActaLocalCompleta(idLocal)
+                    db.actaDao().eliminarActaLocalCompletaConArchivos(idLocal)
                 }
             }
         }
@@ -439,6 +499,9 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 hora = dto.hora,
                 latitud = dto.latitud?.toDoubleOrNull() ?: 0.0,
                 longitud = dto.longitud?.toDoubleOrNull() ?: 0.0,
+                idProvincia = dto.idProvincia,
+                idPartido = dto.idPartido,
+                idLocalidad = dto.idLocalidad,
                 nombreCalle = dto.nombreCalle ?: "",
                 alturaCalle = dto.alturaCalle?.toIntOrNull(),
                 detalleReferencia = dto.detalleReferencia,
@@ -486,6 +549,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                     calle = v.calle ?: "",
                     altura = v.altura ?: "",
                     provincia = v.provincia ?: "BUENOS AIRES",
+                    partido = v.partido ?: "CHIVILCOY",
                     localidad = v.localidad ?: "CHIVILCOY",
                     cp = v.cp ?: "6620",
                     nroLicencia = v.nro_licencia,
@@ -505,6 +569,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                         calleOriginal = t.domicilio ?: "", // 🚀 AGREGADO: Mapeo de calle para la UI
                         alturaCalle = t.altura ?: "",
                         provinciaOriginal = t.provincia ?: "BUENOS AIRES",
+                        partidoOriginal = t.partido ?: "CHIVILCOY",
                         localidadOriginal = t.localidad ?: "CHIVILCOY",
                         cpOriginal = t.cp ?: "",
                         firmaUrlRemota = t.rutaFirma
@@ -630,6 +695,19 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
+
+            // 🚀 PERSISTENCIA DE PROCEDIMIENTO PARA BORRADORES DE INSPECCIÓN
+            if (tipoSincronizado == "INSPECCION") {
+                val nombreAccion = todosLosTiposActa.find { it.id == dto.tipoActa }?.nombre ?: ""
+                db.actaDao().insertarProcedimiento(
+                    ActaProcedimientoEntity(
+                        actaId = idLocal,
+                        tipoInspeccion = "Inspección Gral",
+                        nroReferenciaActa = dto.detalleReferencia ?: "",
+                        seProcedeA = nombreAccion
+                    )
+                )
+            }
         }
     }
 
@@ -698,6 +776,9 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
             firmaInspectorBase64 = firmaInspectorPerfil,
             esOperativo = esOperativo,
             ejidoUrbano = ejidoUrbano,
+            idProvincia = idProvincia,
+            idPartido = idPartido,
+            idLocalidad = idLocalidad,
             nombreCalle = calle,
             alturaCalle = altura,
             detallePiso = ubDepto,
@@ -735,15 +816,15 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         if (niegaDatos == 0) {
             listaInfractores.forEach { p ->
                 listaInf.add(ActaInfractorEntity(
-                    actaId = idLocal, nombreCompleto = p.nombre, dni = p.dni, pais = p.pais, provincia = p.provincia, localidad = p.localidad, cp = p.cp,
-                    idPais = p.idPais ?: 32, idProvincia = p.idProvincia, idLocalidad = p.idLocalidad, idCalle = p.idCalle, calle = p.calle, altura = p.altura,
+                    actaId = idLocal, nombreCompleto = p.nombre, dni = p.dni, pais = p.pais, provincia = p.provincia, partido = p.partido, localidad = p.localidad, cp = p.cp,
+                    idPais = p.idPais ?: 32, idProvincia = p.idProvincia, idPartido = p.idPartido, idLocalidad = p.idLocalidad, idCalle = p.idCalle, calle = p.calle, altura = p.altura,
                     niegaDatos = 0, tieneLicencia = if (p.tieneLicencia) 1 else 0, nroLicencia = p.nroLicencia, vinculoLugar = p.tipoVinculo ?: "Infractor", firmaPath = p.firmaPath
                 ))
             }
         } else {
             listaInf.add(ActaInfractorEntity(
-                actaId = idLocal, nombreCompleto = "", dni = "", pais = paisInfractor, provincia = provinciaInfractor, localidad = localidadInfractor, cp = cpInfractor,
-                idPais = idPaisInfractor ?: 32, idProvincia = idProvinciaInfractor, idLocalidad = idLocalidadInfractor, calle = "", altura = "",
+                actaId = idLocal, nombreCompleto = "", dni = "", pais = paisInfractor, provincia = provinciaInfractor, partido = partidoInfractor, localidad = localidadInfractor, cp = cpInfractor,
+                idPais = idPaisInfractor ?: 32, idProvincia = idProvinciaInfractor, idPartido = idPartidoInfractor, idLocalidad = idLocalidadInfractor, calle = "", altura = "",
                 niegaDatos = if (niegaDatos != -1) niegaDatos else 1, vinculoLugar = if (tipoFormulario == TipoFormulario.TRANSITO) "INFRACTOR" else "DESCONOCIDO", motivoNiega = motivoDatos.trim().ifEmpty { null }
             ))
         }
@@ -775,17 +856,30 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                         retencionLicencia = retencionLicencia,
                         idDeposito = idDepositoSeleccionado,
                         nombreDeposito = nombreDepositoSeleccionado,
-                        peritoVerificador = peritoVerificador,
+                        peritoVerificador = if (idPeritoVerificador == null && !peritoNombreManual.isNullOrBlank()) {
+                            if (!peritoLegajo.isNullOrBlank()) "Leg: $peritoLegajo - $peritoNombreManual" else peritoNombreManual
+                        } else {
+                            peritoVerificador
+                        },
                         idPeritoVerificador = idPeritoVerificador,
                         observacionesPericia = observacionesPericia,
-                        esSecuestroDerivado = modoSecuestroDerivado
+                        esSecuestroDerivado = modoSecuestroDerivado,
+                        firmaPeritoPath = firmaPeritoPath,
+                        firmaPeritoBase64 = firmaPeritoBase64
                     )
                 )
                 db.actaDao().insertarBienesRetenidos(bienesSeleccionadosIds.map { ActaBienRetenidoEntity(actaId = idLocal, tipoBienId = it, observacion = bienesDescripciones[it]) })
                 db.actaDao().insertarSecuestro(inventarioDinamico.map { ActaSecuestroEntity(actaId = idLocal, codigoClave = it.key, valor = it.value) })
             }
             TipoFormulario.INSPECCION -> {
-                db.actaDao().insertarProcedimiento(ActaProcedimientoEntity(actaId = idLocal, tipoInspeccion = procAccion.ifBlank { "Inspección Gral" }, nroReferenciaActa = procRefActa, seProcedeA = ""))
+                db.actaDao().insertarProcedimiento(
+                    ActaProcedimientoEntity(
+                        actaId = idLocal,
+                        tipoInspeccion = "Inspección Gral",
+                        nroReferenciaActa = procRefActa,
+                        seProcedeA = procAccion
+                    )
+                )
                 if (comNombreFantasia.isNotBlank() || comRubro.isNotBlank()) {
                     db.actaDao().insertarComercio(ActaComercioEntity(actaId = idLocal, nombreComercio = comNombreFantasia, nroHabilitacionMunicipal = comHabNumero, rubroComercio = comRubro))
                 }
@@ -810,10 +904,46 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
 
         val listaTest = mutableListOf<ActaTestigoEntity>()
         if (Testigo1Dni.isNotBlank() || Testigo1Nombre.isNotBlank()) {
-            listaTest.add(ActaTestigoEntity(actaId = idLocal, dniOriginal = Testigo1Dni, nombreOriginal = Testigo1Nombre, paisOriginal = Testigo1Pais, provinciaOriginal = Testigo1Provincia, domicilioOriginal = "${Testigo1Calle} ${Testigo1CalleNro}".trim(), localidadOriginal = Testigo1Localidad, idPaisOriginal = Testigo1IdPais ?: 32, idProvinciaOriginal = Testigo1IdProvincia, idLocalidadOriginal = Testigo1IdLocalidad, idCalleOriginal = Testigo1IdCalle, calleOriginal = Testigo1Calle, alturaCalle = Testigo1CalleNro, cpOriginal = Testigo1Cp, firmaPath = Testigo1FirmaPath))
+            listaTest.add(ActaTestigoEntity(
+                actaId = idLocal, 
+                dniOriginal = Testigo1Dni, 
+                nombreOriginal = Testigo1Nombre, 
+                paisOriginal = Testigo1Pais, 
+                provinciaOriginal = Testigo1Provincia, 
+                partidoOriginal = Testigo1Partido,
+                domicilioOriginal = "${Testigo1Calle} ${Testigo1CalleNro}".trim(), 
+                localidadOriginal = Testigo1Localidad, 
+                idPaisOriginal = Testigo1IdPais ?: 32, 
+                idProvinciaOriginal = Testigo1IdProvincia, 
+                idPartidoOriginal = Testigo1IdPartido,
+                idLocalidadOriginal = Testigo1IdLocalidad, 
+                idCalleOriginal = Testigo1IdCalle, 
+                calleOriginal = Testigo1Calle, 
+                alturaCalle = Testigo1CalleNro, 
+                cpOriginal = Testigo1Cp, 
+                firmaPath = Testigo1FirmaPath
+            ))
         }
         if (Testigo2Dni.isNotBlank() || Testigo2Nombre.isNotBlank()) {
-            listaTest.add(ActaTestigoEntity(actaId = idLocal, dniOriginal = Testigo2Dni, nombreOriginal = Testigo2Nombre, paisOriginal = Testigo2Pais, provinciaOriginal = Testigo2Provincia, domicilioOriginal = "${Testigo2Calle} ${Testigo2CalleNro}".trim(), localidadOriginal = Testigo2Localidad, idPaisOriginal = Testigo2IdPais ?: 32, idProvinciaOriginal = Testigo2IdProvincia, idLocalidadOriginal = Testigo2IdLocalidad, idCalleOriginal = Testigo2IdCalle, calleOriginal = Testigo2Calle, alturaCalle = Testigo2CalleNro, cpOriginal = Testigo2Cp, firmaPath = Testigo2FirmaPath))
+            listaTest.add(ActaTestigoEntity(
+                actaId = idLocal, 
+                dniOriginal = Testigo2Dni, 
+                nombreOriginal = Testigo2Nombre, 
+                paisOriginal = Testigo2Pais, 
+                provinciaOriginal = Testigo2Provincia, 
+                partidoOriginal = Testigo2Partido,
+                domicilioOriginal = "${Testigo2Calle} ${Testigo2CalleNro}".trim(), 
+                localidadOriginal = Testigo2Localidad, 
+                idPaisOriginal = Testigo2IdPais ?: 32, 
+                idProvinciaOriginal = Testigo2IdProvincia, 
+                idPartidoOriginal = Testigo2IdPartido,
+                idLocalidadOriginal = Testigo2IdLocalidad, 
+                idCalleOriginal = Testigo2IdCalle, 
+                calleOriginal = Testigo2Calle, 
+                alturaCalle = Testigo2CalleNro, 
+                cpOriginal = Testigo2Cp, 
+                firmaPath = Testigo2FirmaPath
+            ))
         }
         if (listaTest.isNotEmpty()) db.actaDao().insertarTestigos(listaTest)
 
@@ -1108,10 +1238,13 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun obtenerInspectoresPorReparticion(context: Context, callback: (List<InspectorEntity>) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val prefs = context.getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
-            val reparticionId = prefs.getInt("REPARTICION_ID", -1)
-            val lista = if (reparticionId != -1) {
-                db.catalogoDao().obtenerInspectoresPorReparticion(reparticionId)
+            // 1. Buscamos qué repartición tiene asignada este acta
+            val idSesion = context.getSharedPreferences("SesionInspector", Context.MODE_PRIVATE).getInt("REPARTICION_ID", -1)
+            val reparticionIdParaFiltrar = idReparticionSeleccionada ?: idSesion
+
+            // 2. Filtramos en la base local
+            val lista = if (reparticionIdParaFiltrar != -1) {
+                db.catalogoDao().obtenerInspectoresPorReparticion(reparticionIdParaFiltrar)
             } else {
                 emptyList()
             }
@@ -1136,6 +1269,22 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun cargarPartidos(idProv: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val entities = catalogoDao.obtenerPartidosPorProvincia(idProv)
+            _todosLosPartidos.postValue(entities)
+            _partidosStrings.postValue(entities.map { it.nombre.uppercase() })
+        }
+    }
+
+    fun cargarLocalidades(idPart: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val entities = catalogoDao.obtenerLocalidadesPorPartido(idPart)
+            _todasLasLocalidades.postValue(entities)
+            _localidadesStrings.postValue(entities.map { it.nombre.uppercase() })
+        }
+    }
+
     fun resetearActa() {
         idActaLocal = 0L
         idServer = null
@@ -1151,8 +1300,17 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         firmaInfractorPath = null
         firmaInspectorPath = null
         firmaInspectorBase64 = null
+        firmaPeritoPath = null
+        firmaPeritoBase64 = null
+        firmaPeritoUrlRemota = null
         infractorSeNiegaAFirmar = false
         procTipoInmueble = ""
+        idProvincia = 2
+        provincia = "BUENOS AIRES"
+        idPartido = 1
+        partido = "CHIVILCOY"
+        idLocalidad = 1
+        localidad = "CHIVILCOY"
         if (!esOperativo) {
             calle = ""
             altura = null
@@ -1196,9 +1354,11 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         tieneLicencia = false
         nroLicencia = ""
         provinciaInfractor = "BUENOS AIRES"
+        partidoInfractor = "CHIVILCOY"
         localidadInfractor = "CHIVILCOY"
         cpInfractor = "6620"
         idProvinciaInfractor = null
+        idPartidoInfractor = null
         idLocalidadInfractor = null
         idPaisInfractor = null
         paisInfractor = "ARGENTINA"
@@ -1228,8 +1388,10 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         idDepositoSeleccionado = null
         nombreDepositoSeleccionado = null
         peritoVerificador = null
+        peritoLegajo = null
+        peritoNombreManual = null
+        idPeritoVerificador = null
         observacionesPericia = null
-        tipoVehiculoIdSelected = 0
         inventarioDinamico.clear()
         inventarioSecuestro.clear()
         incluyoInterior = false

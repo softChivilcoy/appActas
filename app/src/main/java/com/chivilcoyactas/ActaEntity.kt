@@ -24,6 +24,9 @@ data class ActaEntity(
     // 🚀 NUEVOS CAMPOS DE UBICACIÓN Y CONTEXTO MUNICIPAL
     val esOperativo: Boolean = false,        // True si pertenece a un operativo especial
     val ejidoUrbano: Int,                   // "Chivilcoy", "Moquehuá", "Ruta 5", etc.
+    val idProvincia: Int? = 2,               // 🚀 NUEVO: ID de Catálogo
+    val idPartido: Int? = 1,                 // 🚀 NUEVO: ID de Catálogo
+    val idLocalidad: Int? = 1,               // 🚀 NUEVO: ID de Catálogo
     val nombreCalle: String,                 // Guardamos la calle limpia del autocomplete
     val alturaCalle: Int?,                   // Altura numérica (puede ser null si es una esquina/ruta)
     val detallePiso: String? = null,         // "Piso 2 Depto B" (más usado en inspección de comercios/obras)
@@ -38,4 +41,5 @@ data class ActaEntity(
     val anio: Int,
     val secuencia: Int,
     val codigoValidacion: String? = null,
+    val lastSyncHash: String? = null,        // 🚀 Hash del contenido JSON para evitar re-sincronizar borradores sin cambios
 )

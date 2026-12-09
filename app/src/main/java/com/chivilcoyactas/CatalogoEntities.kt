@@ -46,6 +46,13 @@ data class TipoProvinciaEntity(
     val paisId: Int? // 👈 Agregado para filtrar por país
 )
 
+@Entity(tableName = "local_tipo_partidos")
+data class TipoPartidoEntity(
+    @PrimaryKey val id: Int,
+    val nombre: String,
+    val provinciaId: Int // Para filtrar por provincia
+)
+
 @Entity(tableName = "local_paises")
 data class PaisEntity(
     @PrimaryKey val id: Int,
@@ -56,7 +63,8 @@ data class PaisEntity(
 data class TipoLocalidadEntity(
     @PrimaryKey val id: Int,
     val nombre: String,
-    val provinciaId: Int // Para filtrar por provincia
+    val provinciaId: Int, // Para filtrar por provincia
+    val partidoId: Int? // 👈 Agregado
 )
 
 @Entity(tableName = "local_tipo_cpostales")

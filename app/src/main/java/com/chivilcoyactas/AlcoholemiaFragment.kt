@@ -97,6 +97,12 @@ class AlcoholemiaFragment : Fragment() {
         binding.etPeritoVerificador.doOnTextChanged { text, _, _, _ ->
             actaViewModel.peritoVerificador = text.toString()
         }
+        binding.etPeritoLegajo.doOnTextChanged { text, _, _, _ ->
+            actaViewModel.peritoLegajo = text.toString()
+        }
+        binding.etPeritoNombreCompleto.doOnTextChanged { text, _, _, _ ->
+            actaViewModel.peritoNombreManual = text.toString()
+        }
         binding.etObservacionesPericia.doOnTextChanged { text, _, _, _ ->
             actaViewModel.observacionesPericia = text.toString()
         }
@@ -154,30 +160,94 @@ class AlcoholemiaFragment : Fragment() {
     private fun configurarDropdownInspectores() {
         actaViewModel.obtenerInspectoresPorReparticion(requireContext()) { inspectores ->
             if (_binding == null) return@obtenerInspectoresPorReparticion
-            listaInspectores = inspectores
-
-            if (listaInspectores.isNotEmpty()) {
-                val itemsDropdown = listaInspectores.map { it.nombreCompleto }
-                val adapter = crearAdapterLimitado(itemsDropdown)
-                binding.etPeritoVerificador.setAdapter(adapter)
-
-                binding.etPeritoVerificador.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
-
-                binding.etPeritoVerificador.setOnItemClickListener { _, _, position, _ ->
-                    val selectedName = adapter.getItem(position) ?: ""
-                    val inspector = listaInspectores.find { it.nombreCompleto == selectedName }
-                    actaViewModel.peritoVerificador = selectedName
-                    actaViewModel.idPeritoVerificador = inspector?.id
-                    (activity as? MainActivity)?.hideKeyboard()
-                    binding.etPeritoVerificador.clearFocus()
+            
+            if (inspectores.isEmpty()) {
+                // FALLBACK: Si no hay inspectores para esa repartición, traemos TODOS los de la base local
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val db = AppDatabase.getDatabase(requireContext().applicationContext)
+                    val todos = db.catalogoDao().obtenerTodosLosInspectores()
+                    withContext(Dispatchers.Main) {
+                        if (_binding != null) {
+                            actualizarListaInspectoresUI(todos)
+                        }
+                    }
                 }
+            } else {
+                actualizarListaInspectoresUI(inspectores)
+            }
+        }
+    }
 
-                // También actualizar si escribe manualmente
-                binding.etPeritoVerificador.doOnTextChanged { text, _, _, _ ->
-                    val nombre = text.toString()
-                    actaViewModel.peritoVerificador = nombre
-                    val inspector = listaInspectores.find { it.nombreCompleto.equals(nombre, ignoreCase = true) }
-                    actaViewModel.idPeritoVerificador = inspector?.id
+    private fun actualizarListaInspectoresUI(inspectores: List<InspectorEntity>) {
+        listaInspectores = inspectores
+
+        val itemsDropdown = mutableListOf<String>()
+        // Usamos distinct por nombre para no mostrar duplicados si el inspector está en varias reparticiones
+        itemsDropdown.addAll(listaInspectores.map { it.nombreCompleto }.distinct())
+        itemsDropdown.add("➕ Agregar Perito Manual")
+
+        val adapter = crearAdapterLimitado(itemsDropdown)
+        binding.etPeritoVerificador.setAdapter(adapter)
+        binding.etPeritoVerificador.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
+
+        // 🚀 AUTO-COMPLETAR INFO SI YA HAY UN PERITO SELECCIONADO (Ej: El inspector logueado por defecto)
+        val nombreActual = binding.etPeritoVerificador.text.toString()
+        if (nombreActual.isNotEmpty() && nombreActual != "➕ Agregar Perito Manual") {
+            val inspector = listaInspectores.find { it.nombreCompleto.equals(nombreActual, ignoreCase = true) }
+            if (inspector != null) {
+                actaViewModel.idPeritoVerificador = inspector.id
+                binding.etPeritoLegajo.setText(inspector.legajo)
+                binding.etPeritoNombreCompleto.setText(inspector.nombreCompleto)
+                binding.etPeritoLegajo.isEnabled = false
+                binding.etPeritoNombreCompleto.isEnabled = false
+            }
+        }
+
+        binding.etPeritoVerificador.setOnItemClickListener { _, _, position, _ ->
+            val selectedName = adapter.getItem(position) ?: ""
+            
+            if (selectedName == "➕ Agregar Perito Manual") {
+                binding.etPeritoVerificador.setText("", false)
+                actaViewModel.peritoVerificador = ""
+                actaViewModel.idPeritoVerificador = null
+                
+                // 🚀 Limpiar campos y ViewModel para carga manual
+                binding.etPeritoLegajo.text?.clear()
+                binding.etPeritoNombreCompleto.text?.clear()
+                actaViewModel.peritoLegajo = ""
+                actaViewModel.peritoNombreManual = ""
+                
+                binding.etPeritoLegajo.isEnabled = true
+                binding.etPeritoNombreCompleto.isEnabled = true
+                binding.etPeritoLegajo.requestFocus()
+                (activity as? MainActivity)?.mostrarTeclado(binding.etPeritoLegajo)
+            } else {
+                val inspector = listaInspectores.find { it.nombreCompleto == selectedName }
+                actaViewModel.peritoVerificador = selectedName
+                actaViewModel.idPeritoVerificador = inspector?.id
+                
+                binding.etPeritoLegajo.setText(inspector?.legajo ?: "")
+                binding.etPeritoNombreCompleto.setText(inspector?.nombreCompleto ?: "")
+                binding.etPeritoLegajo.isEnabled = false
+                binding.etPeritoNombreCompleto.isEnabled = false
+                
+                (activity as? MainActivity)?.hideKeyboard()
+                binding.etPeritoVerificador.clearFocus()
+            }
+        }
+
+        binding.etPeritoVerificador.doOnTextChanged { text, _, _, _ ->
+            val nombre = text.toString()
+            if (nombre != "➕ Agregar Perito Manual" && nombre.isNotEmpty()) {
+                actaViewModel.peritoVerificador = nombre
+                val inspector = listaInspectores.find { it.nombreCompleto.equals(nombre, ignoreCase = true) }
+                actaViewModel.idPeritoVerificador = inspector?.id
+                
+                if (inspector != null) {
+                    binding.etPeritoLegajo.setText(inspector.legajo)
+                    binding.etPeritoNombreCompleto.setText(inspector.nombreCompleto)
+                    binding.etPeritoLegajo.isEnabled = false
+                    binding.etPeritoNombreCompleto.isEnabled = false
                 }
             }
         }
@@ -417,6 +487,7 @@ class AlcoholemiaFragment : Fragment() {
                     binding.scrollAlcoholemia.smoothScrollTo(0, binding.cardTest.top)
                 }, 100)
             } else {
+                binding.checkSeNegoControl.isChecked = false
                 limpiarCamposTest()
             }
         }
@@ -456,6 +527,7 @@ class AlcoholemiaFragment : Fragment() {
         binding.etResultado.doOnTextChanged { _, _, _, _ -> binding.etResultado.error = null }
         binding.spinnerDeposito.doOnTextChanged { _, _, _, _ -> binding.spinnerDeposito.error = null }
         binding.etPeritoVerificador.doOnTextChanged { _, _, _, _ -> binding.etPeritoVerificador.error = null }
+        binding.etPeritoNombreCompleto.doOnTextChanged { _, _, _, _ -> binding.etPeritoNombreCompleto.error = null }
         binding.etObservacionesPericia.doOnTextChanged { _, _, _, _ -> binding.etObservacionesPericia.error = null }
     }
 
@@ -484,6 +556,8 @@ class AlcoholemiaFragment : Fragment() {
     }
 
     private fun validarFormularioTest(): Boolean {
+        if (binding.checkSeNegoControl.isChecked) return true
+
         var esValido = true
 
         if (binding.spinnerAlcoMarca.text.toString().trim().isEmpty()) {
@@ -503,10 +577,10 @@ class AlcoholemiaFragment : Fragment() {
 
     private fun validarCamposRetencion(): Boolean {
         var esValido = true
-        val nombre = binding.spinnerDeposito.text.toString().trim()
+        val nombreDep = binding.spinnerDeposito.text.toString().trim()
         val depId = actaViewModel.idDepositoSeleccionado
 
-        if (nombre.isEmpty()) {
+        if (nombreDep.isEmpty()) {
             binding.spinnerDeposito.error = "El depósito es obligatorio"
             esValido = false
         } else if (depId == null || depId <= 0) {
@@ -514,9 +588,16 @@ class AlcoholemiaFragment : Fragment() {
             esValido = false
         }
 
+        val peritoAuto = binding.etPeritoVerificador.text.toString().trim()
+        val peritoNombreManual = binding.etPeritoNombreCompleto.text.toString().trim()
+
+        if (peritoAuto.isEmpty() && peritoNombreManual.isEmpty()) {
+            binding.etPeritoVerificador.error = "Debe seleccionar o ingresar un perito"
+            esValido = false
+        }
+
         if (!esValido) {
-            Toast.makeText(requireContext(), "Verifique el depósito de destino", Toast.LENGTH_SHORT).show()
-            binding.spinnerDeposito.requestFocus()
+            Toast.makeText(requireContext(), "Verifique los datos de retención", Toast.LENGTH_SHORT).show()
         }
 
         return esValido
@@ -576,16 +657,40 @@ class AlcoholemiaFragment : Fragment() {
             val resultadoStr = binding.etResultado.text.toString().trim().replace(",", ".")
             actaViewModel.ftResultado = resultadoStr.toDoubleOrNull() ?: 0.0
         }
+
+        // Persistir Peritos y Depósito
+        actaViewModel.peritoVerificador = binding.etPeritoVerificador.text.toString().trim()
+        actaViewModel.peritoLegajo = binding.etPeritoLegajo.text.toString().trim()
+        actaViewModel.peritoNombreManual = binding.etPeritoNombreCompleto.text.toString().trim()
+        actaViewModel.observacionesPericia = binding.etObservacionesPericia.text.toString().trim()
+        
+        // El idPeritoVerificador y idDepositoSeleccionado se setean en los listeners de selección de los dropdowns
     }
 
     private fun recuperarDatos() {
         if (actaViewModel.tipoFormulario != TipoFormulario.INSPECCION) {
-            // Cargar perito por defecto si está vacío
-            if (actaViewModel.peritoVerificador.isNullOrBlank()) {
+            // Cargar perito por defecto si está vacío (el inspector logueado)
+            if (actaViewModel.peritoVerificador.isNullOrBlank() && actaViewModel.peritoNombreManual.isNullOrBlank()) {
                 val prefs = requireContext().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
-                actaViewModel.peritoVerificador = prefs.getString("INSPECTOR_NOMBRE", "")
+                val nombre = prefs.getString("INSPECTOR_NOMBRE", "")
+                val legajo = prefs.getString("INSPECTOR_LEGAJO", "")
+                val idIns = prefs.getInt("INSPECTOR_ID", -1)
+
+                actaViewModel.peritoVerificador = nombre
+                actaViewModel.peritoLegajo = legajo
+                actaViewModel.peritoNombreManual = nombre // Reflejamos el nombre completo abajo también
+                if (idIns != -1) actaViewModel.idPeritoVerificador = idIns
             }
+
             binding.etPeritoVerificador.setText(actaViewModel.peritoVerificador)
+            binding.etPeritoLegajo.setText(actaViewModel.peritoLegajo)
+            binding.etPeritoNombreCompleto.setText(actaViewModel.peritoNombreManual)
+            
+            // Si es un inspector del catálogo (tiene ID), bloqueamos edición de legajo/nombre
+            val esPeritoManual = !actaViewModel.peritoVerificador.isNullOrBlank() && actaViewModel.idPeritoVerificador == null
+            binding.etPeritoLegajo.isEnabled = esPeritoManual
+            binding.etPeritoNombreCompleto.isEnabled = esPeritoManual
+
             binding.etObservacionesPericia.setText(actaViewModel.observacionesPericia)
             // Nota: idPeritoVerificador se recupera implícitamente al cargar peritoVerificador y disparar el doOnTextChanged si fuera necesario, 
             // pero lo ideal es que esté en el ViewModel.
@@ -646,8 +751,7 @@ class AlcoholemiaFragment : Fragment() {
     }
 
     private fun limpiarCamposTest() {
-        binding.checkSeNegoControl.isChecked = false
-        actaViewModel.seNegoControl = false
+        //binding.checkSeNegoControl.isChecked = false
         binding.spinnerAlcoMarca.text?.clear()
         binding.etAlcoModelo.text?.clear()
         binding.etAlcoSerie.text?.clear()
@@ -736,6 +840,24 @@ class AlcoholemiaFragment : Fragment() {
 
         binding.etPeritoVerificador.setOnClickListener {
             (it as? AutoCompleteTextView)?.showDropDown()
+        }
+
+        binding.etPeritoLegajo.setOnFocusChangeListener { v, hasFocus ->
+            if (hasFocus) {
+                ejecutarAutoScroll(v)
+                v.setBackgroundResource(R.drawable.bg_edittext_focused)
+            } else {
+                v.setBackgroundResource(0)
+            }
+        }
+
+        binding.etPeritoNombreCompleto.setOnFocusChangeListener { v, hasFocus ->
+            if (hasFocus) {
+                ejecutarAutoScroll(v)
+                v.setBackgroundResource(R.drawable.bg_edittext_focused)
+            } else {
+                v.setBackgroundResource(0)
+            }
         }
 
         binding.etObservacionesPericia.setOnFocusChangeListener { v, hasFocus ->

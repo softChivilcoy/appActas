@@ -25,10 +25,14 @@ class HojaRutaAdapter(
             itemsFull
         } else {
             itemsFull.filter {
+                val fechaFormateada = it.getFechaFormateada()
+                
                 it.nroActa?.lowercase()?.contains(query) == true ||
                 it.fecha?.lowercase()?.contains(query) == true ||
+                fechaFormateada.contains(query) ||
                 it.getNombreAMostrar().lowercase().contains(query) ||
-                it.calle?.lowercase()?.contains(query) == true
+                it.calle?.lowercase()?.contains(query) == true ||
+                it.dominio?.lowercase()?.contains(query) == true
             }
         }
         notifyDataSetChanged()
@@ -57,9 +61,33 @@ class HojaRutaAdapter(
             
             // Usamos el helper que busca en infractorNombre o en el primer vinculado
             val nombre = item.getNombreAMostrar()
-            binding.tvInfractorHoja.text = if (nombre != "Sin identificar") "Persona: $nombre" else nombre
-            
-            binding.tvFechaHoja.text = item.fecha ?: "--/--/----"
+            binding.tvInfractorHoja.text = if (nombre != "Sin identificar") "👤 Persona: $nombre" else nombre
+
+            // Dominio (Solo visible si existe)
+            if (!item.dominio.isNullOrBlank()) {
+                binding.tvDominioHoja.text = item.dominio.uppercase()
+                binding.tvDominioHoja.visibility = android.view.View.VISIBLE
+            } else {
+                binding.tvDominioHoja.visibility = android.view.View.GONE
+            }
+
+            binding.tvFechaHoja.text = item.getFechaFormateada()
+
+            // ☁️/💾 Indicador de Sincronización
+            when(item.origen) {
+                TipoOrigenItem.LOCAL_BORRADOR -> {
+                    binding.ivEstadoSincro.setImageResource(android.R.drawable.ic_menu_save)
+                    binding.ivEstadoSincro.setColorFilter(android.graphics.Color.parseColor("#FF9800")) // Naranja
+                }
+                TipoOrigenItem.REMOTO_BORRADOR -> {
+                    binding.ivEstadoSincro.setImageResource(android.R.drawable.stat_sys_download_done)
+                    binding.ivEstadoSincro.setColorFilter(android.graphics.Color.parseColor("#33BB66")) // Verde
+                }
+                TipoOrigenItem.ORDEN_SERVICIO -> {
+                    binding.ivEstadoSincro.setImageResource(android.R.drawable.ic_menu_agenda)
+                    binding.ivEstadoSincro.setColorFilter(android.graphics.Color.parseColor("#2196F3")) // Azul
+                }
+            }
 
             // Evento de clic al seleccionar la tarjeta
             binding.root.setOnClickListener {

@@ -444,21 +444,15 @@ class ProcedimientoFragment : Fragment() {
         }, 500) // Delay estandarizado de 500ms
     }
     private fun recuperarDatos() {
-        // 1. Sincronizar ID si solo tenemos el texto o viceversa
-        val idActual = actaViewModel.idTipoActaSeleccionada
+        // 1. Sincronizar ID y Texto de la Acción del Catálogo
         val nombreActual = actaViewModel.procAccion
-
-        if (idActual != null) {
-            val tipoPorId = actaViewModel.listaTiposActaDisponibles.find { it.id == idActual }
-            if (tipoPorId != null) {
-                actaViewModel.procAccion = tipoPorId.nombre
-                binding.spinnerAccion.setText(tipoPorId.nombre, false)
-            }
-        } else if (nombreActual.isNotEmpty()) {
+        if (nombreActual.isNotEmpty()) {
             val tipoPorNombre = actaViewModel.listaTiposActaDisponibles.find { it.nombre.equals(nombreActual, ignoreCase = true) }
             if (tipoPorNombre != null) {
                 actaViewModel.idTipoActaSeleccionada = tipoPorNombre.id
                 binding.spinnerAccion.setText(tipoPorNombre.nombre, false)
+            } else {
+                binding.spinnerAccion.setText(nombreActual, false)
             }
         }
 

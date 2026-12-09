@@ -100,8 +100,19 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?android:attr/windowBackground"
+            android:orientation="vertical"
             android:padding="16dp"
             app:layout_constraintBottom_toBottomOf="parent">
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progressIrAFirmar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:indeterminate="false"
+                android:visibility="invisible"
+                app:indicatorColor="?attr/colorPrimary"
+                app:trackCornerRadius="4dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnIrAFirmar"
@@ -226,38 +237,54 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?android:attr/windowBackground"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             android:padding="16dp"
             app:layout_constraintBottom_toBottomOf="parent">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnVolverDeFirma"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="12dp"
-                android:layout_weight="1"
-                android:text="VOLVER"
-                android:textSize="14sp"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/ic_arrow_back_thin"
-                app:iconGravity="textStart" />
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progressFinalizarFirma"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:indeterminate="false"
+                android:visibility="invisible"
+                app:indicatorColor="?attr/colorPrimary"
+                app:trackCornerRadius="4dp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnFinalizarActa"
-                android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_weight="2"
-                android:backgroundTint="?attr/colorPrimary"
-                android:enabled="false"
-                android:text="CONFIRMAR FIRMA"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:visibility="visible"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/ic_arrow_forward"
-                app:iconGravity="textEnd"
-                app:iconTint="@android:color/white" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnVolverDeFirma"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="64dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:text="VOLVER"
+                    android:textSize="14sp"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_arrow_back_thin"
+                    app:iconGravity="textStart" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFinalizarActa"
+                    android:layout_width="0dp"
+                    android:layout_height="64dp"
+                    android:layout_weight="2"
+                    android:backgroundTint="?attr/colorPrimary"
+                    android:enabled="false"
+                    android:text="CONFIRMAR FIRMA"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:visibility="visible"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_arrow_forward"
+                    app:iconGravity="textEnd"
+                    app:iconTint="@android:color/white" />
+            </LinearLayout>
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 </FrameLayout>
