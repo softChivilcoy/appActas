@@ -21,6 +21,8 @@ data class CabeceraDto(
     @SerializedName("idprovincia") val idProvincia: Int? = null,
     @SerializedName("idpartido") val idPartido: Int? = null,
     @SerializedName("idlocalidad") val idLocalidad: Int? = null,
+    @SerializedName("idcalle") val idCalle: String? = null, // 🚀 NUEVO: ID de Catálogo
+    @SerializedName("partido_id") val partidoId: Int? = null, // 🚀 Añadido por paridad con BD
     @SerializedName("nombrecalle") val nombreCalle: String,
     @SerializedName("alturacalle") val alturaCalle: Int?, // 👈 Cambiado a String? para machear con tu VM
     @SerializedName("detallepiso") val detallePiso: String?,

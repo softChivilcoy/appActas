@@ -27,8 +27,11 @@ data class ActaEntity(
     val idProvincia: Int? = 2,               // 🚀 NUEVO: ID de Catálogo
     val idPartido: Int? = 1,                 // 🚀 NUEVO: ID de Catálogo
     val idLocalidad: Int? = 1,               // 🚀 NUEVO: ID de Catálogo
+    val nombreLocalidad: String? = "CHIVILCOY", // 🚀 Cache de nombre
+    val nombreProvincia: String? = "BUENOS AIRES", // 🚀 Cache de nombre
     val nombreCalle: String,                 // Guardamos la calle limpia del autocomplete
     val alturaCalle: Int?,                   // Altura numérica (puede ser null si es una esquina/ruta)
+    val idCalle: String? = null,             // 🚀 NUEVO: ID de Catálogo de la Calle
     val detallePiso: String? = null,         // "Piso 2 Depto B" (más usado en inspección de comercios/obras)
     val detalleReferencia: String? = null,   // "Entre Pellegrini y Mitre" o "Frente a la escuela 1"
     val idJuzgado: Int? = null,               // Juzgado de Faltas asignado (si se define en la app)
@@ -42,4 +45,24 @@ data class ActaEntity(
     val secuencia: Int,
     val codigoValidacion: String? = null,
     val lastSyncHash: String? = null,        // 🚀 Hash del contenido JSON para evitar re-sincronizar borradores sin cambios
+)
+
+/**
+ * 🚀 DTO ligero para la lista del Dashboard.
+ * Trae solo lo mínimo necesario para no saturar la memoria.
+ */
+data class ResumenActaDiaria(
+    val idLocal: Long,
+    val idServer: Long? = null,
+    val nroActa: String,
+    val hora: String,
+    val estadoEnvio: String,
+    val tipoActa: Int,
+    val nombreInfractor: String? = null,
+    val nombreCalle: String? = null,
+    val alturaCalle: Int? = null,
+    val idReparticion: Int? = null,
+    val esSecuestroDerivado: Boolean = false,
+    val tieneSecuestro: Boolean = false,
+    val dominio: String? = null
 )

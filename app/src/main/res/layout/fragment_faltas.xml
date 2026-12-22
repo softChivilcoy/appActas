@@ -5,9 +5,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/windowBackground"
+    android:clickable="true"
     android:focusable="true"
-    android:focusableInTouchMode="true"
-    android:clickable="true">
+    android:focusableInTouchMode="true">
 
     <ScrollView
         android:id="@+id/scrollFaltas"
@@ -25,101 +25,164 @@
             android:id="@+id/contenedorPrincipal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
             android:focusable="true"
             android:focusableInTouchMode="true"
+            android:orientation="vertical"
             android:paddingBottom="24dp">
 
+            <!-- TÍTULO PRINCIPAL (Header de pantalla) -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                android:text="⚖️ FALTAS E INFRACCIONES"
+                android:text="@string/titulo_faltas"
                 android:textColor="?attr/colorPrimary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/textInputLayoutFaltas"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                app:endIconMode="dropdown_menu"
+            <!-- CARD: SELECCIÓN DE FALTAS -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:hint="SELECCIONAR FALTA">
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
-                <AutoCompleteTextView
-                    android:id="@+id/autoCompleteFaltas"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:completionThreshold="1"
-                    android:dropDownHeight="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:importantForAutofill="no"
-                    android:inputType="text|textCapSentences|textNoSuggestions"
-                    android:singleLine="true"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="16sp" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:orientation="vertical"
+                    android:padding="12dp">
 
-            <TextView
-                android:layout_width="wrap_content"
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/seccion_seleccion_faltas"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/textInputLayoutFaltas"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/hint_seleccionar_falta"
+                        app:endIconMode="dropdown_menu">
+
+                        <AutoCompleteTextView
+                            android:id="@+id/autoCompleteFaltas"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:completionThreshold="1"
+                            android:dropDownHeight="wrap_content"
+                            android:imeOptions="actionNext"
+                            android:importantForAutofill="no"
+                            android:inputType="text|textCapSentences|textNoSuggestions"
+                            android:padding="16dp"
+                            android:singleLine="true"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- CARD: LISTA DE FALTAS SELECCIONADAS -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="FALTAS SELECCIONADAS:"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
-            <LinearLayout
-                android:id="@+id/contenedorListaFaltas"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/faltas_seleccionadas"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/contenedorListaFaltas"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:animateLayoutChanges="true"
+                        android:minHeight="48dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvSinFaltas"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontStyle="italic"
+                            android:text="@string/sin_faltas"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- CARD: OBSERVACIONES -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="24dp"
-                android:animateLayoutChanges="true"
-                android:minHeight="40dp"
-                android:orientation="vertical">
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
-                <TextView
-                    android:id="@+id/tvSinFaltas"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fontStyle="italic"
-                    android:text="No hay faltas seleccionadas"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-            </LinearLayout>
+                    android:orientation="vertical"
+                    android:padding="12dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="DESCRIPCIÓN DE LA FALTA / OBSERVACIONES:"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/seccion_observaciones"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/textInputLayoutObservaciones"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
-                app:endIconContentDescription="Borrar texto"
-                app:endIconDrawable="@android:drawable/ic_menu_close_clear_cancel"
-                app:endIconMode="custom">
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/textInputLayoutObservaciones"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/hint_observaciones"
+                        app:endIconContentDescription="Borrar texto"
+                        app:endIconDrawable="@android:drawable/ic_menu_close_clear_cancel"
+                        app:endIconMode="custom">
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/ftObservaciones"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="top"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
-                    android:minLines="4"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="16sp" />
-            </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/ftObservaciones"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="top"
+                            android:imeOptions="actionDone"
+                            android:importantForAutofill="no"
+                            android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
+                            android:minLines="4"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <Space
                 android:layout_width="match_parent"
@@ -128,6 +191,7 @@
         </LinearLayout>
     </ScrollView>
 
+    <!-- NAVEGACIÓN INFERIOR -->
     <LinearLayout
         android:id="@+id/bottomContainerFaltas"
         android:layout_width="match_parent"
@@ -148,11 +212,11 @@
             android:layout_height="64dp"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:text="VOLVER"
+            android:text="@string/btn_volver"
             android:textSize="14sp"
+            app:cornerRadius="12dp"
             app:icon="@drawable/ic_arrow_back_thin"
-            app:iconGravity="textStart"
-            app:cornerRadius="12dp" />
+            app:iconGravity="textStart" />
 
         <Button
             android:id="@+id/btnSiguienteFaltas"
@@ -160,7 +224,7 @@
             android:layout_height="64dp"
             android:layout_weight="2"
             android:backgroundTint="?attr/colorPrimary"
-            android:text="SIGUIENTE"
+            android:text="@string/btn_siguiente"
             android:textColor="?attr/colorOnPrimary"
             android:textSize="16sp"
             android:textStyle="bold"

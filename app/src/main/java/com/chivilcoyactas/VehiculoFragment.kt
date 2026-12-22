@@ -6,12 +6,15 @@ import android.text.InputFilter
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.Log
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AutoCompleteTextView
-import android.widget.Button
+import android.widget.RadioButton
+import androidx.core.content.ContextCompat
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
@@ -74,8 +77,7 @@ class VehiculoFragment : Fragment() {
 
         val autoFilterUpper = InputFilter.AllCaps()
 
-        // Configurar selector de formato de patente
-        configurarSelectorFormatoPatente()
+
 
         // Redirigir foco si el dominio está deshabilitado
         binding.viewPatenteOverlay.setOnClickListener {
@@ -107,48 +109,74 @@ class VehiculoFragment : Fragment() {
         // 🚀 CONTROL DE COMBOS DINÁMICOS DESDE ROOM
         // ==========================================
 
-        // 1. CARGA DE TIPOS DE VEHÍCULO
-        actaViewModel.tiposVehiculoStrings.observe(viewLifecycleOwner) { nombresTipos ->
-            val adapterTipo = crearAdapterLimitado(nombresTipos)
-            binding.autoCompleteTipoVehiculo.setAdapter(adapterTipo)
-
-            // Limitar la altura física del dropdown para mostrar ~4 items y habilitar scroll
-            binding.autoCompleteTipoVehiculo.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
-
-            if (actaViewModel.tipoVehiculo.isNotEmpty()) {
-                binding.autoCompleteTipoVehiculo.setText(actaViewModel.tipoVehiculo, false)
-            }
-        }
-
-        binding.autoCompleteTipoVehiculo.setOnItemClickListener { parent, _, position, _ ->
-            val seleccion = parent.getItemAtPosition(position).toString()
-            actaViewModel.tipoVehiculo = seleccion
-
-            // 🚀 BUSQUEDA ROBUSTA: Comparar ignorando mayúsculas
-            val listaTipos = actaViewModel.todosLosTiposVehiculo.value
-            val objetoTipo = listaTipos?.find { it.nombre.equals(seleccion, ignoreCase = true) }
-            actaViewModel.idTipoVehiculoSeleccionado = objetoTipo?.id
+        // 1. CARGA DE TIPOS DE VEHÍCULO (DINÁMICO CON RADIOBUTTONS E ICONOS)
+        actaViewModel.todosLosTiposVehiculo.observe(viewLifecycleOwner) { listaTipos ->
+            binding.rgTipoVehiculo.removeAllViews()
             
-            // Log para debug si fuera necesario
-            android.util.Log.d("VehiculoFragment", "Tipo: $seleccion -> ID: ${objetoTipo?.id}")
+            listaTipos.forEach { tipo ->
+                val rb = RadioButton(requireContext()).apply {
+                    id = tipo.id // Importante: usar el ID de la BD para sincronía
+                    text = tipo.nombre.uppercase()
+                    
+                    // Configuración visual con iconos
+                    setCompoundDrawablesWithIntrinsicBounds(getIconoPorTipo(tipo.nombre), 0, 0, 0)
+                    compoundDrawablePadding = (16 * resources.displayMetrics.density).toInt()
+                    setPadding(
+                        (12 * resources.displayMetrics.density).toInt(),
+                        (12 * resources.displayMetrics.density).toInt(),
+                        (12 * resources.displayMetrics.density).toInt(),
+                        (12 * resources.displayMetrics.density).toInt()
+                    )
+                    
+                    // Ajuste de márgenes entre opciones
+                    val params = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                    params.setMargins(0, (4 * resources.displayMetrics.density).toInt(), 0, (4 * resources.displayMetrics.density).toInt())
+                    layoutParams = params
+                    
+                    textSize = 16f
+                    buttonDrawable = null // Ocultar el círculo estándar
+                    setBackgroundResource(R.drawable.bg_radio_button_selector)
+                    
+                    if (actaViewModel.idTipoVehiculoSeleccionado == tipo.id) {
+                        isChecked = true
+                    }
+                }
+                
+                rb.setOnCheckedChangeListener { _, isChecked ->
+                    if (isChecked) {
+                        val seleccion = tipo.nombre
+                        actaViewModel.tipoVehiculo = seleccion
+                        actaViewModel.idTipoVehiculoSeleccionado = tipo.id
+                        
+                        android.util.Log.d("VehiculoFragment", "Tipo: $seleccion -> ID: ${tipo.id}")
 
-            val esMoto = seleccion.equals("MOTOCICLETA", ignoreCase = true) ||
-                    seleccion.equals("CICLOMOTOR", ignoreCase = true)
+                        val esMoto = seleccion.equals("MOTOCICLETA", ignoreCase = true) ||
+                                seleccion.equals("CICLOMOTOR", ignoreCase = true)
 
-            // 1. Actualizamos textos de los Chips según tipo de vehículo
-            actualizarTextosChips(esMoto)
+                        // 1. Actualizamos textos de los Chips según tipo de vehículo
+                        actualizarTextosChips(esMoto)
 
-            // 2. Limpiamos el texto ingresado y desmarcamos la patente
-            binding.etDominio.text?.clear()
-            binding.cgFormatoPatente.clearCheck()
-            binding.etDominio.isEnabled = false
-            binding.viewPatenteOverlay.visibility = View.VISIBLE
+                        // 2. Limpiamos el texto ingresado y desmarcamos la patente si cambió el tipo (opcional, evaluar UX)
+                        // binding.etDominio.text?.clear()
+                        // binding.cgFormatoPatente.clearCheck()
+                        
+                        binding.etDominio.isEnabled = binding.cgFormatoPatente.checkedChipId != View.NO_ID
+                        binding.viewPatenteOverlay.visibility = if (binding.etDominio.isEnabled) View.GONE else View.VISIBLE
 
-            // 3. Resaltar la selección de patente y hacer scroll
-            binding.cardFormatoPatente.strokeColor = resources.getColor(R.color.primary_chivilcoy, null)
-            binding.cardFormatoPatente.strokeWidth = (2 * resources.displayMetrics.density).toInt()
-            binding.cardFormatoPatente.requestFocus()
-            ejecutarAutoScroll(binding.cardFormatoPatente)
+                        // 3. Resaltar la selección de patente si no está seleccionada
+                        if (binding.cgFormatoPatente.checkedChipId == View.NO_ID) {
+                            binding.cardFormatoPatente.strokeColor = ContextCompat.getColor(requireContext(), R.color.primary_chivilcoy)
+                            binding.cardFormatoPatente.strokeWidth = (2 * resources.displayMetrics.density).toInt()
+                            ejecutarAutoScroll(binding.cardFormatoPatente)
+                        }
+                    }
+                }
+                
+                binding.rgTipoVehiculo.addView(rb)
+            }
         }
 
         // 2. CARGA DE MARCAS Y RESTAURACIÓN DE MODELOS
@@ -247,6 +275,8 @@ class VehiculoFragment : Fragment() {
             binding.etDominio.setText(actaViewModel.dominio)
             binding.etDominio.isEnabled = true
             binding.viewPatenteOverlay.visibility = View.GONE
+
+            Log.d("Cargo Dominio", "Dominio: ${actaViewModel.dominio}")
             
             if (actaViewModel.dominio.length == 6) {
                 binding.chipPatenteVieja.isChecked = true
@@ -254,6 +284,9 @@ class VehiculoFragment : Fragment() {
                 binding.chipPatenteNueva.isChecked = true
             }
             actualizarFormatoSegunSeleccion()
+        }else{
+            // Configurar selector de formato de patente
+            configurarSelectorFormatoPatente()
         }
 
         binding.autoCompleteMarca.setText(actaViewModel.marca, false)
@@ -278,18 +311,6 @@ class VehiculoFragment : Fragment() {
 
     private fun setupFocusListeners() {
         // AutoCompleteTextViews
-        binding.autoCompleteTipoVehiculo.setOnFocusChangeListener { v, hasFocus ->
-            if (hasFocus) {
-                binding.autoCompleteTipoVehiculo.post {
-                    binding.autoCompleteTipoVehiculo.selectAll()
-                }
-                binding.autoCompleteTipoVehiculo.showDropDown()
-                ejecutarAutoScroll(binding.inputLayoutTipoVehiculo)
-                v.setBackgroundResource(R.drawable.bg_edittext_focused)
-            } else {
-                v.setBackgroundResource(0)
-            }
-        }
         binding.autoCompleteMarca.setOnFocusChangeListener { v, hasFocus ->
             if (hasFocus) {
                 binding.autoCompleteMarca.post {
@@ -315,7 +336,6 @@ class VehiculoFragment : Fragment() {
             }
         }
 
-        binding.autoCompleteTipoVehiculo.setOnClickListener { binding.autoCompleteTipoVehiculo.showDropDown() }
         binding.autoCompleteMarca.setOnClickListener { binding.autoCompleteMarca.showDropDown() }
         binding.autoCompleteModelo.setOnClickListener { binding.autoCompleteModelo.showDropDown() }
 
@@ -427,26 +447,26 @@ class VehiculoFragment : Fragment() {
     }
 
     private fun ejecutarSiguiente() {
-        // 1. Validar selección de formato de patente si hay un tipo de vehículo seleccionado
-        if (binding.autoCompleteTipoVehiculo.text.isNotEmpty() && binding.cgFormatoPatente.checkedChipId == View.NO_ID) {
+        // 1. Validar selección de tipo de vehículo (RadioGroup)
+        val idSeleccionado = binding.rgTipoVehiculo.checkedRadioButtonId
+        if (idSeleccionado == -1) {
+            Toast.makeText(context, "Seleccione un tipo de vehículo", Toast.LENGTH_SHORT).show()
+            ejecutarAutoScroll(binding.cardTipoVehiculo)
+            return
+        }
+
+        // 2. Validar selección de formato de patente
+        if (binding.cgFormatoPatente.checkedChipId == View.NO_ID) {
             resaltarCardFormatoPatente()
             Toast.makeText(context, "Debe seleccionar el formato de la patente", Toast.LENGTH_SHORT).show()
             return
         }
 
-        // 2. Guardar textos en el ViewModel desde las vistas
-        val nombreTipo = binding.autoCompleteTipoVehiculo.text.toString().trim()
-        actaViewModel.tipoVehiculo = nombreTipo
+        // 3. Guardar textos en el ViewModel desde las vistas
         actaViewModel.marca = binding.autoCompleteMarca.text.toString().trim().uppercase()
         actaViewModel.modelo = binding.autoCompleteModelo.text.toString().trim().uppercase()
         actaViewModel.dominio = binding.etDominio.text.toString().trim().uppercase()
         actaViewModel.esPropietario = binding.checkEsPropietario.isChecked
-
-        // 🚀 PLAN B: Si el ID de tipo de vehículo es nulo o 0, buscarlo por nombre antes de avanzar
-        if (actaViewModel.idTipoVehiculoSeleccionado == null || actaViewModel.idTipoVehiculoSeleccionado == 0) {
-            val objetoTipo = actaViewModel.todosLosTiposVehiculo.value?.find { it.nombre.equals(nombreTipo, ignoreCase = true) }
-            actaViewModel.idTipoVehiculoSeleccionado = objetoTipo?.id
-        }
 
         // 🚀 PERSISTENCIA TEMPRANA: Guardar borrador antes de navegar
         lifecycleScope.launch {
@@ -594,5 +614,18 @@ class VehiculoFragment : Fragment() {
 
         binding.cardFormatoPatente.requestFocus()
         ejecutarAutoScroll(binding.cardFormatoPatente)
+    }
+
+    private fun getIconoPorTipo(nombre: String): Int {
+        return when (nombre.uppercase()) {
+            "MOTOCICLETA" -> R.drawable.ic_moto
+            "CICLOMOTOR" -> R.drawable.ic_ciclomotor
+            "AUTOMÓVIL", "AUTOMOVIL" -> R.drawable.ic_car
+            "CAMIÓN", "CAMION" -> R.drawable.ic_truck
+            "CAMIONETA" -> R.drawable.ic_camioneta
+            "ÓMNIBUS", "OMNIBUS" -> R.drawable.ic_bus
+            "CUATRICICLO" -> R.drawable.ic_cuatriciclo
+            else -> R.drawable.ic_otro
+        }
     }
 }

@@ -18,14 +18,14 @@
             android:layout_width="80dp"
             android:layout_height="80dp"
             android:layout_gravity="center"
-            android:src="@mipmap/ic_launcher"
             android:layout_marginTop="16dp"
-            android:layout_marginBottom="16dp"/>
+            android:layout_marginBottom="16dp"
+            android:src="@drawable/logo_municipalidad" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Configuración de Turno"
+            android:text="@string/titulo_configuracion"
             android:textAlignment="center"
             android:textColor="?attr/colorPrimary"
             android:textSize="22sp"
@@ -34,51 +34,63 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Ingrese los datos del equipo asignado"
+            android:layout_marginBottom="24dp"
+            android:text="@string/desc_configuracion"
             android:textAlignment="center"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="14sp"
-            android:layout_marginBottom="24dp"/>
+            android:textSize="14sp" />
 
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="16dp">
+            android:layout_marginBottom="16dp"
+            app:cardBackgroundColor="?attr/colorSurface"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
 
-            <TextView
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="¿Se realizarán tests de alcoholemia?"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorPrimary" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
 
-            <TextView
-                android:id="@+id/tvEstadoAlco"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="No"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:layout_marginEnd="8dp"/>
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/pregunta_alcoholemia"
+                    android:textColor="?attr/colorPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchHabilitarAlco"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/tvEstadoAlco"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/no"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchHabilitarAlco"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardDatosEquipo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="gone"
+            app:cardBackgroundColor="?attr/colorSurface"
             app:cardCornerRadius="12dp"
-            app:cardElevation="4dp"
+            app:cardElevation="0dp"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="1dp">
 
@@ -92,8 +104,7 @@
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Marca del Alcoholímetro"
-                    app:boxStrokeColor="@color/selector_box_stroke"
+                    android:hint="@string/hint_marca_alcoholimetro"
                     app:startIconDrawable="@android:drawable/ic_menu_info_details">
 
                     <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -104,37 +115,21 @@
                         android:inputType="none" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-
-                <!--<com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="Marca del Alcoholímetro"
-                    app:startIconDrawable="@android:drawable/ic_menu_info_details">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etConfigMarca"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="textCapCharacters"
-                        android:singleLine="true"/>
-                </com.google.android.material.textfield.TextInputLayout>-->
-
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:hint="Modelo">
+                    android:hint="@string/hint_modelo">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etConfigModelo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                        android:focusable="false"
                         android:clickable="false"
-                        android:singleLine="true"/>
+                        android:focusable="false"
+                        android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
+                        android:singleLine="true" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
@@ -142,46 +137,45 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:hint="Nro. de Serie">
+                    android:hint="@string/hint_serie_alco">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etConfigSerie"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:focusable="false"
                         android:clickable="false"
-                        android:singleLine="true"/>
+                        android:focusable="false"
+                        android:singleLine="true" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <!-- 4. CÓDIGO DE APROBACIÓN (Llenado automático, solo lectura) -->
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:hint="Cód. de Aprobación">
+                    android:hint="@string/hint_aprobacion_alco">
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/etConfigAprobacion"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:clickable="false"
-                    android:focusable="false"
-                    android:singleLine="true" />
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etConfigAprobacion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clickable="false"
+                        android:focusable="false"
+                        android:singleLine="true" />
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnGuardarConfig"
             android:layout_width="match_parent"
             android:layout_height="64dp"
             android:layout_marginTop="32dp"
-            android:text="CONFIRMAR Y EMPEZAR"
+            android:backgroundTint="?attr/colorPrimary"
+            android:text="@string/btn_confirmar_empezar"
+            android:textColor="?attr/colorOnPrimary"
             android:textSize="16sp"
             android:textStyle="bold"
-            android:backgroundTint="?attr/colorPrimary"
-            android:textColor="?attr/colorOnPrimary"
             app:cornerRadius="12dp"
             app:icon="@drawable/ic_arrow_forward"
             app:iconGravity="textEnd"
@@ -191,11 +185,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="* Estos datos aparecerán precargados en cada acta."
+            android:text="@string/nota_precarga"
             android:textAlignment="center"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp"
-            android:textStyle="italic"/>
+            android:textStyle="italic" />
 
     </LinearLayout>
 </ScrollView>

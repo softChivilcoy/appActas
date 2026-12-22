@@ -6,9 +6,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/windowBackground"
+    android:clickable="true"
     android:focusable="true"
-    android:focusableInTouchMode="true"
-    android:clickable="true">
+    android:focusableInTouchMode="true">
 
     <ScrollView
         android:id="@+id/scrollProcedimiento"
@@ -28,72 +28,88 @@
             android:orientation="vertical"
             android:paddingBottom="24dp">
 
+            <!-- TÍTULO PRINCIPAL -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="📝 PROCEDIMIENTO"
+                android:layout_marginBottom="16dp"
+                android:text="@string/titulo_procedimiento"
                 android:textColor="?attr/colorPrimary"
-                android:textStyle="bold"
                 android:textSize="20sp"
-                android:layout_marginBottom="16dp"/>
+                android:textStyle="bold" />
 
-            <!-- Acción a Realizar -->
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/tilAccion"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            <!-- CARD: TIPO DE INSPECCIÓN -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Acción a Realizar"
-                app:boxStrokeColor="@color/selector_box_stroke"
-                app:hintTextColor="?attr/colorPrimary"
-                app:endIconMode="dropdown_menu">
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
-                <AutoCompleteTextView
-                    android:id="@+id/spinnerAccion"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:completionThreshold="1"
-                    android:dropDownHeight="200dp"
-                    android:inputType="textCapWords"
-                    android:selectAllOnFocus="true"
-                    android:padding="16dp"
-                    android:textSize="16sp"/>
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:orientation="vertical"
+                    android:padding="12dp">
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="?attr/colorOutlineVariant"
-                android:layout_marginVertical="20dp"/>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/seccion_inspeccion"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Se inspecciona a:"
-                android:textStyle="bold"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp"
-                android:layout_marginBottom="8dp"/>
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/tilAccion"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="16dp"
+                        android:hint="@string/hint_accion_realizar"
+                        app:endIconMode="dropdown_menu">
 
-            <GridLayout
-                android:id="@+id/containerCategorias"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:columnCount="2"
-                android:layout_marginBottom="16dp"
-                android:padding="8dp"
-                android:background="@drawable/bg_border_vinculos">
-                <!-- Los Chips se agregan dinámicamente -->
-            </GridLayout>
+                        <AutoCompleteTextView
+                            android:id="@+id/spinnerAccion"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:completionThreshold="1"
+                            android:inputType="none"
+                            android:padding="16dp"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Card de Datos de Comercio -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/label_inspecciona_a"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <GridLayout
+                        android:id="@+id/containerCategorias"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_border_vinculos"
+                        android:columnCount="2"
+                        android:padding="8dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- CARD: DATOS DEL COMERCIO -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardComercio"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardElevation="2dp"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp"
                 tools:visibility="visible">
@@ -102,75 +118,80 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="12dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="🏢 DATOS DEL COMERCIO"
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/seccion_comercio"
                         android:textColor="?attr/colorPrimary"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="16dp"/>
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Nombre de Fantasía"
-                        android:layout_marginBottom="12dp">
+                        android:layout_marginBottom="12dp"
+                        android:hint="@string/hint_nombre_fantasia">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etNombreFantasia"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:inputType="textCapWords|textNoSuggestions|textVisiblePassword"
                             android:imeOptions="actionNext"
-                            android:textSize="16sp"
-                            android:nextFocusForward="@id/etHabNumero" />
+                            android:inputType="textCapWords"
+                            android:nextFocusForward="@id/etHabNumero"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Hab. Municipal Nº"
-                        android:layout_marginBottom="12dp">
+                        android:layout_marginBottom="12dp"
+                        android:hint="@string/hint_hab_municipal">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etHabNumero"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:inputType="number"
-                            android:textSize="16sp"
                             android:imeOptions="actionNext"
-                            android:nextFocusForward="@id/etRubro" />
+                            android:inputType="number"
+                            android:nextFocusForward="@id/etRubro"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Rubro Habilitado">
+                        android:hint="@string/hint_rubro_habilitado">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etRubro"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:textSize="16sp"
-                            android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                            android:imeOptions="actionNext" />
+                            android:imeOptions="actionNext"
+                            android:inputType="textCapCharacters"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
-
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Card de Datos Catastrales -->
+            <!-- CARD: DATOS CATASTRALES -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardCatastro"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginBottom="16dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardElevation="2dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
@@ -178,56 +199,58 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="12dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="📍 DATOS CATASTRALES"
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/seccion_catastro"
                         android:textColor="?attr/colorPrimary"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="16dp"/>
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
-                    <!-- Partida Municipal -->
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="12dp"
-                        android:hint="Partida Municipal">
+                        android:hint="@string/hint_partida_municipal">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etPartidaMunicipal"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:inputType="number"
-                            android:textSize="16sp"
                             android:imeOptions="actionNext"
-                            android:nextFocusForward="@id/etCirc" />
+                            android:inputType="number"
+                            android:nextFocusForward="@id/etCirc"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
-                    <!-- Fila 1: Circunscripcion y Seccion -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginBottom="12dp">
+                        android:layout_marginBottom="12dp"
+                        android:orientation="horizontal">
 
                         <com.google.android.material.textfield.TextInputLayout
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
                             android:layout_marginEnd="8dp"
-                            android:hint="Circ.">
+                            android:layout_weight="1"
+                            android:hint="@string/hint_circunscripcion">
+
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etCirc"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:inputType="number"
-                                android:textSize="16sp"
                                 android:imeOptions="actionNext"
-                                android:nextFocusForward="@id/etSeccion" />
+                                android:inputType="number"
+                                android:nextFocusForward="@id/etSeccion"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="16sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
@@ -235,19 +258,20 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:hint="Secc.">
+                            android:hint="@string/hint_seccion">
+
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etSeccion"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                                android:textSize="16sp"
                                 android:imeOptions="actionNext"
-                                android:nextFocusForward="@id/etChacraNro" />
+                                android:inputType="textCapCharacters"
+                                android:nextFocusForward="@id/etChacraNro"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="16sp" />
                         </com.google.android.material.textfield.TextInputLayout>
                     </LinearLayout>
 
-                    <!-- Fila 2: Chacra y Quinta -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -259,79 +283,92 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="horizontal">
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="Ch. Nro">
+                                android:hint="@string/hint_chacra_nro">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etChacraNro"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="number"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etChacraLet" />
+                                    android:inputType="number"
+                                    android:nextFocusForward="@id/etChacraLet"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="65dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
-                                android:hint="Let.">
+                                android:hint="@string/hint_letra">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etChacraLet"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etQuintaNro" />
+                                    android:inputType="textCapCharacters"
+                                    android:nextFocusForward="@id/etQuintaNro"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
                         </LinearLayout>
 
-                        <View android:layout_width="12dp" android:layout_height="match_parent" />
+                        <View
+                            android:layout_width="12dp"
+                            android:layout_height="match_parent" />
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="horizontal">
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="Qu. Nro">
+                                android:hint="@string/hint_quinta_nro">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etQuintaNro"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="number"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etQuintaLet" />
+                                    android:inputType="number"
+                                    android:nextFocusForward="@id/etQuintaLet"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="65dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
-                                android:hint="Let.">
+                                android:hint="@string/hint_letra">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etQuintaLet"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etFraccionNro" />
+                                    android:inputType="textCapCharacters"
+                                    android:nextFocusForward="@id/etFraccionNro"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Fila 3: Fraccion y Manzana -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -343,79 +380,92 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="horizontal">
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="Fr. Nro">
+                                android:hint="@string/hint_fraccion_nro">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etFraccionNro"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="number"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etFraccionLet" />
+                                    android:inputType="number"
+                                    android:nextFocusForward="@id/etFraccionLet"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="65dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
-                                android:hint="Let.">
+                                android:hint="@string/hint_letra">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etFraccionLet"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etManzanaNro" />
+                                    android:inputType="textCapCharacters"
+                                    android:nextFocusForward="@id/etManzanaNro"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
                         </LinearLayout>
 
-                        <View android:layout_width="12dp" android:layout_height="match_parent" />
+                        <View
+                            android:layout_width="12dp"
+                            android:layout_height="match_parent" />
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="horizontal">
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="Mz. Nro">
+                                android:hint="@string/hint_manzana_nro">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etManzanaNro"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="number"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etManzanaLet" />
+                                    android:inputType="number"
+                                    android:nextFocusForward="@id/etManzanaLet"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="65dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
-                                android:hint="Let.">
+                                android:hint="@string/hint_letra">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etManzanaLet"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etParcelaNro" />
+                                    android:inputType="textCapCharacters"
+                                    android:nextFocusForward="@id/etParcelaNro"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Fila 4: Parcela y Subparcela -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -427,114 +477,140 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="horizontal">
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="Pa. Nro">
+                                android:hint="@string/hint_parcela_nro">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etParcelaNro"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="number"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etParcelaLet" />
+                                    android:inputType="number"
+                                    android:nextFocusForward="@id/etParcelaLet"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="65dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
-                                android:hint="Let.">
+                                android:hint="@string/hint_letra">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etParcelaLet"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etSubparcelaNro" />
+                                    android:inputType="textCapCharacters"
+                                    android:nextFocusForward="@id/etSubparcelaNro"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
                         </LinearLayout>
 
-                        <View android:layout_width="12dp" android:layout_height="match_parent" />
+                        <View
+                            android:layout_width="12dp"
+                            android:layout_height="match_parent" />
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="horizontal">
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="Sub. Nro">
+                                android:hint="@string/hint_subparcela_nro">
 
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etSubparcelaNro"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="number"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etSubparcelaLet" />
+                                    android:inputType="number"
+                                    android:nextFocusForward="@id/etSubparcelaLet"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
+
                             <com.google.android.material.textfield.TextInputLayout
                                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                                 android:layout_width="65dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
-                                android:hint="Let.">
+                                android:hint="@string/hint_letra">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etSubparcelaLet"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                                    android:textSize="16sp"
                                     android:imeOptions="actionNext"
-                                    android:nextFocusForward="@id/etUf" />
+                                    android:inputType="textCapCharacters"
+                                    android:nextFocusForward="@id/etUf"
+                                    android:textColor="?attr/colorOnSurface"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Fila 5: UF -->
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="U.F.">
+                        android:hint="@string/hint_uf">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etUf"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                            android:textSize="16sp"
                             android:imeOptions="actionNext"
-                            android:nextFocusForward="@id/etRefActa" />
+                            android:inputType="textCapCharacters"
+                            android:nextFocusForward="@id/etRefActa"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Referencia Acta -->
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/layoutRefActa"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+            <!-- CARD: REFERENCIA -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:hint="Referencia Nº Acta (Opcional)">
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/etRefActa"
+                android:layout_marginBottom="24dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/layoutRefActa"
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
-                    android:textSize="16sp"
-                    android:imeOptions="actionDone" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:padding="12dp"
+                    android:hint="@string/hint_ref_acta">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etRefActa"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionDone"
+                        android:inputType="textCapCharacters"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="16sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <Space
                 android:layout_width="match_parent"
@@ -542,7 +618,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- BOTONES FIJOS ABAJO -->
+    <!-- NAVEGACIÓN INFERIOR -->
     <LinearLayout
         android:id="@+id/bottomContainer"
         android:layout_width="match_parent"
@@ -563,8 +639,9 @@
             android:layout_height="64dp"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:text="VOLVER"
+            android:text="@string/btn_volver"
             android:textSize="14sp"
+            app:cornerRadius="12dp"
             app:icon="@drawable/ic_arrow_back_thin"
             app:iconGravity="textStart" />
 
@@ -574,7 +651,7 @@
             android:layout_height="64dp"
             android:layout_weight="2"
             android:backgroundTint="?attr/colorPrimary"
-            android:text="SIGUIENTE"
+            android:text="@string/btn_siguiente"
             android:textColor="?attr/colorOnPrimary"
             android:textSize="16sp"
             android:textStyle="bold"

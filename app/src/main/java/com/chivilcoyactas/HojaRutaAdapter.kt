@@ -19,6 +19,8 @@ class HojaRutaAdapter(
         notifyDataSetChanged()
     }
 
+    fun getItemsFull(): List<ItemHojaRuta> = itemsFull
+
     fun filtrar(texto: String) {
         val query = texto.lowercase().trim()
         items = if (query.isEmpty()) {
@@ -32,7 +34,8 @@ class HojaRutaAdapter(
                 fechaFormateada.contains(query) ||
                 it.getNombreAMostrar().lowercase().contains(query) ||
                 it.calle?.lowercase()?.contains(query) == true ||
-                it.dominio?.lowercase()?.contains(query) == true
+                it.dominio?.lowercase()?.contains(query) == true ||
+                it.estadoTexto?.lowercase()?.contains(query) == true
             }
         }
         notifyDataSetChanged()
@@ -73,21 +76,49 @@ class HojaRutaAdapter(
 
             binding.tvFechaHoja.text = item.getFechaFormateada()
 
-            // ☁️/💾 Indicador de Sincronización
+            // ☁️/💾 Indicador de Sincronización y Estado
+            val colorEstado: Int
+            val iconoRes: Int
+            val textoEstado: String
+
             when(item.origen) {
                 TipoOrigenItem.LOCAL_BORRADOR -> {
-                    binding.ivEstadoSincro.setImageResource(android.R.drawable.ic_menu_save)
-                    binding.ivEstadoSincro.setColorFilter(android.graphics.Color.parseColor("#FF9800")) // Naranja
+                    when (item.estadoTexto) {
+                        "ENVIADO" -> {
+                            colorEstado = android.graphics.Color.parseColor("#33BB66") // Verde
+                            iconoRes = android.R.drawable.stat_sys_upload_done
+                            textoEstado = "ENVIADO"
+                        }
+                        "ERROR" -> {
+                            colorEstado = android.graphics.Color.parseColor("#F44336") // Rojo
+                            iconoRes = android.R.drawable.stat_notify_error
+                            textoEstado = "ERROR"
+                        }
+                        else -> {
+                            colorEstado = android.graphics.Color.parseColor("#FF9800") // Naranja
+                            iconoRes = android.R.drawable.ic_menu_save
+                            textoEstado = "PENDIENTE"
+                        }
+                    }
                 }
                 TipoOrigenItem.REMOTO_BORRADOR -> {
-                    binding.ivEstadoSincro.setImageResource(android.R.drawable.stat_sys_download_done)
-                    binding.ivEstadoSincro.setColorFilter(android.graphics.Color.parseColor("#33BB66")) // Verde
+                    colorEstado = android.graphics.Color.parseColor("#2196F3") // Azul
+                    iconoRes = android.R.drawable.stat_sys_download_done
+                    textoEstado = "BORRADOR REMOTO"
                 }
-                TipoOrigenItem.ORDEN_SERVICIO -> {
-                    binding.ivEstadoSincro.setImageResource(android.R.drawable.ic_menu_agenda)
-                    binding.ivEstadoSincro.setColorFilter(android.graphics.Color.parseColor("#2196F3")) // Azul
+                else -> {
+                    colorEstado = android.graphics.Color.parseColor("#9E9E9E") // Gris
+                    iconoRes = android.R.drawable.ic_menu_agenda
+                    textoEstado = item.estadoTexto ?: "OTRO"
                 }
             }
+
+            binding.ivEstadoSincro.setImageResource(iconoRes)
+            binding.ivEstadoSincro.setColorFilter(colorEstado)
+            binding.tvEstadoTexto.text = textoEstado
+            binding.tvEstadoTexto.setTextColor(colorEstado)
+            binding.llEstadoContenedor.background?.setTint(colorEstado)
+            binding.llEstadoContenedor.background?.alpha = 40 // Sutil fondo de color
 
             // Evento de clic al seleccionar la tarjeta
             binding.root.setOnClickListener {

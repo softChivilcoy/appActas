@@ -19,6 +19,7 @@ data class ItemHojaRuta(
     val fecha: String? = null,
     val estadoTexto: String? = null,
     val origen: TipoOrigenItem = TipoOrigenItem.REMOTO_BORRADOR,
+    val esSecuestroDerivado: Boolean = false,
     val borrador: ActaBorradorDto? = null, // 🚀 Guardamos el DTO completo aquí
     val actaEntity: ActaEntity? = null
 ) {

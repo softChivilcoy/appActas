@@ -32,6 +32,10 @@ import com.google.android.material.chip.ChipGroup
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.textfield.TextInputLayout
+import com.chivilcoyactas.net.CalleSugerencia
+import android.content.Context
+import android.text.InputType
+import android.view.inputmethod.InputMethodManager
 
 class InfractorFragment : Fragment() {
 
@@ -52,10 +56,17 @@ class InfractorFragment : Fragment() {
 
     private var activeScanningBinding: ItemDatosVinculoBinding? = null
 
+    // 🚀 NUEVOS TRACKERS PARA BÚSQUEDA DE CALLE DINÁMICA
+    private var currentCalleEditText: com.google.android.material.textfield.MaterialAutoCompleteTextView? = null
+    private var currentCalleBinding: ItemDatosVinculoBinding? = null
+
     // 🚀 CACHÉ DE CATÁLOGOS PARA EVITAR DEMORAS EN UI
     private var listaCallesCached: List<String>? = null
     private var listaPaisesCached: List<String>? = null
     private var listaProvinciasCached: List<String>? = null
+
+    // Guarda la calle confirmada del último ítem seleccionado del desplegable
+    private var calleVerificadaInterna: String = ""
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -120,6 +131,103 @@ class InfractorFragment : Fragment() {
 
         actaViewModel.todosLosRolesInvolucrado.observe(viewLifecycleOwner) { roles ->
             renderizarVinculosChips(roles)
+        }
+
+        // 🚀 OBSERVADOR PARA BÚSQUEDA DE CALLES GEO (PHP)
+        actaViewModel.sugerenciasGeo.observe(viewLifecycleOwner) { sugerencias ->
+            val activeEt = currentCalleEditText ?: return@observe
+            val activeBinding = currentCalleBinding ?: return@observe
+
+            val textoActual = activeEt.text?.toString().orEmpty()
+            val calleActualSinUbicacion = textoActual
+                .substringBefore(",")
+                .replace(Regex("\\s+\\d+$"), "")
+                .trim()
+
+            // Recuperar la calle verificada específica de este EditText
+            val geoVerificado = activeEt.tag as? ActaViewModel.DomicilioVerificadoGeo
+            val verificadaEt = geoVerificado?.calle ?: ""
+
+            if (verificadaEt.isNotEmpty() &&
+                calleActualSinUbicacion.equals(verificadaEt, ignoreCase = true)
+            ) {
+                activeEt.dismissDropDown()
+                return@observe
+            }
+
+            val filtradas = sugerencias?.filter { !it.calle.isNullOrBlank() } ?: emptyList()
+            if (filtradas.isEmpty()) {
+                activeEt.dismissDropDown()
+                return@observe
+            }
+
+            val adapter = object : ArrayAdapter<com.chivilcoyactas.net.CalleSugerencia>(
+                requireContext(),
+                R.layout.item_sugerencia_geo,
+                filtradas
+            ) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val view = convertView ?: LayoutInflater.from(context)
+                        .inflate(R.layout.item_sugerencia_geo, parent, false)
+                    
+                    val item = getItem(position)
+                    val tvCalle = view.findViewById<android.widget.TextView>(R.id.tvCalleNombre)
+                    val tvDetalle = view.findViewById<android.widget.TextView>(R.id.tvCalleDetalle)
+
+                    if (item != null) {
+                        // Línea 1: La calle. Si el usuario ya puso altura en el AC, la mostramos.
+                        val queryActual = activeEt.text.toString()
+                        val alturaEnQuery = Regex("\\d+$").find(queryActual)?.value ?: ""
+                        tvCalle.text = if (alturaEnQuery.isNotEmpty()) "${item.calle} $alturaEnQuery" else item.calle
+
+                        // Línea 2: Solo Localidad, Provincia (desglosado desde el texto completo)
+                       // val textoSucio = item.texto ?: ""
+                        //tvDetalle.text = if (textoSucio.contains(", ")) textoSucio.substringAfter(", ") else item.zona ?: ""
+
+                        val ubicacionDirecta = listOfNotNull(
+                            item.localidadNombre?.takeIf { it.isNotBlank() },
+                            item.provinciaNombre?.takeIf { it.isNotBlank() }
+                        ).joinToString(", ")
+
+                        tvDetalle.text = if (ubicacionDirecta.isNotEmpty()) {
+                            ubicacionDirecta
+                        } else {
+                            item.texto?.substringAfter(", ")?.trim().orEmpty()
+                        }
+                    }
+
+                    return view
+                }
+
+                override fun getFilter(): Filter {
+                    return object : Filter() {
+                        override fun performFiltering(constraint: CharSequence?): FilterResults {
+                            val results = FilterResults()
+                            results.values = filtradas
+                            results.count = filtradas.size
+                            return results
+                        }
+                        override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
+                            notifyDataSetChanged()
+                        }
+                        override fun convertResultToString(resultValue: Any?): CharSequence {
+                            val item = resultValue as? com.chivilcoyactas.net.CalleSugerencia
+                            val queryActual = activeEt.text.toString()
+                            val alturaEnQuery = Regex("\\d+$").find(queryActual)?.value ?: ""
+                            return if (alturaEnQuery.isNotEmpty()) "${item?.calle} $alturaEnQuery" else item?.calle ?: ""
+                        }
+                    }
+                }
+            }
+
+            activeEt.setAdapter(adapter)
+            activeEt.setDropDownAnchor(activeBinding.tilUbicacion.id)
+            activeEt.dropDownHeight = ViewGroup.LayoutParams.WRAP_CONTENT
+            activeEt.dropDownVerticalOffset = (10 * resources.displayMetrics.density).toInt()
+
+            if (activeEt.hasFocus() && !activeEt.isPerformingCompletion) {
+                activeEt.showDropDown()
+            }
         }
 
         binding.layoutVinculo.isVisible = true
@@ -188,6 +296,11 @@ class InfractorFragment : Fragment() {
                     if (item.etNombre.text.isNullOrBlank()) {
                         item.etNombre.error = "Campo Obligatorio"
                         item.etNombre.requestFocus()
+                        return@setOnClickListener
+                    }
+                    if (item.etUbicacion.text.isNullOrBlank()) {
+                        item.etUbicacion.error = "Debe ingresar una dirección"
+                        item.etUbicacion.requestFocus()
                         return@setOnClickListener
                     }
                     // Se elimina la validación obligatoria de etDni
@@ -400,19 +513,45 @@ class InfractorFragment : Fragment() {
     private fun setupLogicaFormularioDinamico(item: ItemDatosVinculoBinding, datos: PersonaVinculada, rol: TipoRolInvolucradoEntity) {
         item.etNombre.setText(datos.nombre)
         item.etDni.setText(datos.dni)
-        item.etCalle.setText(datos.calle)
-        item.etCalleNro.setText(datos.altura)
+        
+        // Carga inicial de etiquetas de domicilio
+        item.etCalle.text = datos.calle
+        item.etAltura.text = datos.altura
+        item.etLocalidad.text = datos.localidad
+        item.etProvincia.text = datos.provincia
+
+        val calleConAltura = if (datos.altura.isNotBlank()) "${datos.calle} ${datos.altura}" else datos.calle
+        val domicilioCompleto = if (datos.calle.isNotEmpty()) {
+            "$calleConAltura, ${datos.localidad}, ${datos.provincia}".uppercase()
+        } else ""
+        
+        item.etUbicacion.setText(domicilioCompleto, false)
+        item.etAlturaInput.setText(datos.altura)
+
+        // 🚀 RESTAURACIÓN DE ESTADO VERIFICADO (Verde) AL VOLVER
+        val geoCacheado = actaViewModel.domiciliosVerificadosGeo[rol.codigo]
+        if (geoCacheado != null && datos.calle.isNotBlank()) {
+            item.etUbicacion.tag = geoCacheado
+            val verdeOk = android.graphics.Color.parseColor("#00a65a")
+            item.tilUbicacion.setStartIconTintList(android.content.res.ColorStateList.valueOf(verdeOk))
+            item.tilUbicacion.boxStrokeColor = verdeOk
+            
+            // Si hay altura, asegurar teclado numérico
+            if (datos.altura.isNotBlank()) {
+                item.etUbicacion.inputType = android.text.InputType.TYPE_CLASS_PHONE
+            }
+        }
         
         val provInicial = datos.provincia.ifEmpty { "BUENOS AIRES" }
         val locInicial = datos.localidad.ifEmpty { "CHIVILCOY" }
         
         item.autoCompleteProvincia.setText(provInicial, false)
-        item.autoCompleteProvincia.tag = datos.idProvincia
+        item.autoCompleteProvincia.tag = datos.idProvincia ?: (if (provInicial == "BUENOS AIRES") 2 else null)
         item.autoCompletePais.setText(datos.pais.ifEmpty { "ARGENTINA" }, false)
         item.autoCompletePais.tag = datos.idPais ?: 32
         
         item.autoCompletePartido.setText(datos.partido.ifEmpty { "CHIVILCOY" }, false)
-        item.autoCompletePartido.tag = datos.idPartido ?: (if (datos.partido == "CHIVILCOY") 1 else null)
+        item.autoCompletePartido.tag = datos.idPartido ?: (if (datos.partido == "CHIVILCOY" || (datos.partido.isEmpty() && locInicial == "CHIVILCOY")) 1 else null)
         
         item.autoCompleteLocalidad.setText(locInicial, false)
         item.autoCompleteLocalidad.tag = datos.idLocalidad ?: (if (locInicial == "CHIVILCOY") 1 else null)
@@ -420,24 +559,260 @@ class InfractorFragment : Fragment() {
 
         val autoFilterUpper = InputFilter.AllCaps()
 
-        // 1. Configuración de autocompletado de CALLES (Editable + Sugerencias)
-        item.etCalle.filters = arrayOf(autoFilterUpper)
-        item.etCalle.dropDownVerticalOffset = -20
+        // 1. Configuración de autocompletado de UBICACION (PHP Geo Predictivo - Nacional)
+        // item.etUbicacion.filters = arrayOf(autoFilterUpper) // Se quita para permitir formato original
+        item.etUbicacion.threshold = 3
         
-        // 🚀 USAR CACHÉ DE CALLES (OBSERVER)
-        actaViewModel.callesStrings.observe(viewLifecycleOwner) { calles ->
-            val adapterCalles = crearAdapterLimitado(calles)
-            item.etCalle.setAdapter(adapterCalles)
-        }
-        
-        // 🚀 Limitar la altura física del dropdown para mostrar ~4 items y habilitar scroll
-        item.etCalle.dropDownHeight = (200 * resources.displayMetrics.density).toInt()
-        // Forzamos que sea editable y muestre el teclado normalmente como en Testigos.kt
-        item.etCalle.keyListener = android.text.method.TextKeyListener.getInstance()
-        item.etCalle.threshold = 1
+        item.etUbicacion.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (item.etUbicacion.hasFocus()) {
+                    val fullQuery = s?.toString() ?: ""
+                    val parteAntesComa = fullQuery.substringBefore(",")
+                    val query = parteAntesComa.replace(Regex("\\s+\\d+$"), "").trim()
 
-        item.etCalle.setOnItemClickListener { _, _, _, _ ->
-            item.etCalleNro.requestFocus()
+                    val geoActual = item.etUbicacion.tag as? ActaViewModel.DomicilioVerificadoGeo
+                    val calleV = geoActual?.calle ?: ""
+
+                    // Solo buscamos si no es la que ya verificamos
+                    // 🚀 Eliminamos el tag = null de aquí para que afterTextChanged sea el único juez
+                    if (query.length >= 3 && !query.equals(calleV, ignoreCase = true)) {
+                        currentCalleEditText = item.etUbicacion
+                        currentCalleBinding = item
+                        actaViewModel.buscarCallesGeo(query, "nacional")
+                    }
+                    
+                    // Si ya tenemos la calle y el usuario está escribiendo la altura, cerramos el dropdown
+                    //if (calleV.isNotEmpty() && query.equals(calleV, ignoreCase = true) && fullQuery.contains(Regex("\\s+\\d+"))) {
+                    // Dentro de onTextChanged (reemplazá el if de cierre actual)
+                    val enZonaAltura = fullQuery.indexOf(',').let { idx ->
+                        val cursor = item.etUbicacion.selectionStart
+                        idx == -1 || cursor <= idx
+                    }
+                    if (calleV.isNotEmpty() && query.equals(calleV, ignoreCase = true) && enZonaAltura) {
+                        item.etUbicacion.post { item.etUbicacion.dismissDropDown() }
+                    }
+                }
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val texto = s?.toString() ?: ""
+                val textType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                val phoneType = android.text.InputType.TYPE_CLASS_PHONE
+
+                if (texto.isEmpty()) {
+                    if ((item.etUbicacion.inputType and android.text.InputType.TYPE_MASK_CLASS) != android.text.InputType.TYPE_CLASS_TEXT) {
+                        item.etUbicacion.inputType = textType
+                    }
+                    item.etCalle.text = ""
+                    item.etAltura.text = ""
+                    item.etAlturaInput.setText("")
+                    return
+                }
+
+                // NORMALIZACIÓN PARA CAMBIO DE TECLADO (Igual que en UbicacionFragment)
+                fun normalizar(t: String, trimEnd: Boolean = true) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
+                    .replace(Regex("\\s+"), " ")
+                    .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                    .replace(Regex("[\\-\u2013\u2014]"), "-")
+                    .replaceFirst(Regex("^(?:(?:CALLE|AVENIDA|AV|PASAJE|PSJ|DIAGONAL|DIAG|C)\\.?\\s*)?(?:\\d+\\s*-\\s*)?", RegexOption.IGNORE_CASE), "")
+                    .lowercase().let { if (trimEnd) it.trim() else it.trimStart() }
+
+                val tNorm = normalizar(texto, trimEnd = false)
+                // Usamos el tag del ET para saber si esta instancia ya está verificada
+                val geoVerificado = item.etUbicacion.tag as? ActaViewModel.DomicilioVerificadoGeo
+                val verificada = geoVerificado?.calle ?: ""
+                val cNorm = if (verificada.isNotEmpty()) normalizar(verificada, trimEnd = true) else ""
+
+                // 1. Detección y Sincronización de Altura en Labels
+                val alturaDetectada = if (verificada.isNotEmpty() && tNorm.startsWith(cNorm)) {
+                    val resto = tNorm.substring(cNorm.length)
+                    Regex("^\\s+(\\d{1,5})").find(resto)?.groups?.get(1)?.value ?: ""
+                } else {
+                    Regex("\\s+(\\d{1,5})(?:,)?").find(texto)?.groups?.get(1)?.value ?: ""
+                }
+
+                if (item.etAlturaInput.text.toString() != alturaDetectada) {
+                    item.etAlturaInput.setText(alturaDetectada)
+                }
+                item.etAltura.text = alturaDetectada
+
+                // 2. Sincronización de Localidad/Provincia (si hay coma)
+                if (texto.contains(",")) {
+                    val partes = texto.split(",").map { it.trim() }
+                    if (partes.size >= 2 && partes[1].isNotEmpty()) {
+                        item.etLocalidad.text = partes[1].uppercase()
+                    }
+                    if (partes.size >= 3 && partes[2].isNotEmpty()) {
+                        item.etProvincia.text = partes[2].uppercase()
+                    }
+                }
+
+                val cursorActual = item.etUbicacion.selectionStart.coerceIn(0, texto.length)
+                val indiceComa = texto.indexOf(',')
+                val cursorAntesDeComa = (indiceComa == -1 || cursorActual <= indiceComa)
+
+                // 🚀 AISLAR PARTE DE CALLE PARA VALIDACIÓN EXACTA
+                val parteCalleActual = (if (indiceComa >= 0) texto.substring(0, indiceComa) else texto)
+                    .replace(Regex("\\s+\\d{1,5}\\s*$"), "")
+                    .trim()
+
+                // 3. Lógica de Cambio de Teclado y Feedback Visual
+                val verdeOk = android.graphics.Color.parseColor("#00a65a")
+                val colorNormal = com.google.android.material.color.MaterialColors.getColor(item.tilUbicacion, com.google.android.material.R.attr.colorOnSurfaceVariant)
+                val colorBordeNormal = com.google.android.material.color.MaterialColors.getColor(item.tilUbicacion, com.google.android.material.R.attr.colorOutline)
+                val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+
+                if (verificada.isNotEmpty()) {
+                    // 🚀 VALIDACIÓN EXACTA DE CALLE (con normalización que quita prefijos)
+                    val sigueMismaCalle = normalizar(parteCalleActual) == normalizar(verificada)
+
+                    if (!sigueMismaCalle) {
+                        item.etUbicacion.tag = null // Reset verificación
+                        val rolOriginal = item.root.tag?.toString().orEmpty()
+                        if (rolOriginal.isNotBlank()) {
+                            actaViewModel.domiciliosVerificadosGeo.remove(rolOriginal)
+                        }
+                        item.tilUbicacion.setStartIconTintList(android.content.res.ColorStateList.valueOf(colorNormal))
+                        item.tilUbicacion.boxStrokeColor = colorBordeNormal
+
+                        if ((item.etUbicacion.inputType and android.text.InputType.TYPE_MASK_CLASS) != android.text.InputType.TYPE_CLASS_TEXT) {
+                            item.etUbicacion.inputType = textType
+                            item.etUbicacion.setSelection(cursorActual)
+                            imm.restartInput(item.etUbicacion)
+                        }
+                    } else {
+                        // Sigue verificada: Aplicar Verde
+                        item.tilUbicacion.setStartIconTintList(android.content.res.ColorStateList.valueOf(verdeOk))
+                        item.tilUbicacion.boxStrokeColor = verdeOk
+
+                        val currentClass = item.etUbicacion.inputType and android.text.InputType.TYPE_MASK_CLASS
+                        val resto = tNorm.substring(cNorm.length)
+                        // Es zona de altura si después de la calle hay un espacio y estamos antes de la primera coma
+                        val esZonaAltura = (resto.startsWith(" ") || resto.trim().contains(Regex("^\\d+"))) && cursorAntesDeComa
+                        
+                        val deberiaSerNumerico = esZonaAltura && cursorActual > cNorm.length
+
+                        val targetType = if (deberiaSerNumerico) phoneType else textType
+                        val targetClass = if (deberiaSerNumerico) android.text.InputType.TYPE_CLASS_PHONE else android.text.InputType.TYPE_CLASS_TEXT
+
+                        if (currentClass != targetClass) {
+                            item.etUbicacion.inputType = targetType
+                            item.etUbicacion.setSelection(cursorActual)
+                            imm.restartInput(item.etUbicacion)
+                        }
+                        if (item.etUbicacion.isPopupShowing) {
+                            item.etUbicacion.post { item.etUbicacion.dismissDropDown() }
+                        }
+                    }
+                } else {
+                    // Sin verificar: Volver a colores normales
+                    item.tilUbicacion.setStartIconTintList(android.content.res.ColorStateList.valueOf(colorNormal))
+                    item.tilUbicacion.boxStrokeColor = colorBordeNormal
+                }
+
+            }
+        })
+
+        // 🚀 Configuración del dropdown para que abra hacia abajo y se ancle al borde del TextInputLayout
+        item.etUbicacion.setDropDownAnchor(item.tilUbicacion.id)
+        item.etUbicacion.dropDownHeight = ViewGroup.LayoutParams.WRAP_CONTENT
+        item.etUbicacion.dropDownVerticalOffset = (10 * resources.displayMetrics.density).toInt()
+        item.etUbicacion.keyListener = android.text.method.TextKeyListener.getInstance()
+
+
+        item.etUbicacion.setOnItemClickListener { parent, _, position, _ ->
+            val sugerencia = parent.getItemAtPosition(position) as? com.chivilcoyactas.net.CalleSugerencia
+                ?: return@setOnItemClickListener
+
+            val calleOficial = sugerencia.calle?.trim().orEmpty()
+            val queryActual = item.etUbicacion.text.toString().trim()
+
+            // 1. Extraer Localidad y Provincia para los Labels
+            val locNombre = sugerencia.localidadNombre?.replace("\u00AD", "")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: sugerencia.texto?.substringAfter(", ")?.substringBefore(",")?.trim().orEmpty()
+            val provNombre = sugerencia.provinciaNombre?.replace("\u00AD", "")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: sugerencia.texto?.substringAfterLast(",")?.trim().orEmpty()
+
+            val ubicacionStr = listOfNotNull(locNombre, provNombre)
+                .joinToString(", ").ifEmpty { "" }
+
+            // 2. Manejo de Altura
+            val alturaEnQuery = Regex("^(?!.*\\b(?:C|CALLE)\\s+\\d+$).*?\\s+(\\d{1,5})$", RegexOption.IGNORE_CASE)
+                .find(queryActual)?.groups?.get(1)?.value.orEmpty()
+
+            val parteCalleYAltura = if (alturaEnQuery.isNotEmpty()) "$calleOficial $alturaEnQuery" else "$calleOficial "
+            val textoFinal = if (ubicacionStr.isNotEmpty()) "$parteCalleYAltura, $ubicacionStr" else parteCalleYAltura
+
+            // 3. Persistencia y UI
+            val verdeOk = android.graphics.Color.parseColor("#00a65a")
+            item.tilUbicacion.setStartIconTintList(android.content.res.ColorStateList.valueOf(verdeOk))
+            item.tilUbicacion.boxStrokeColor = verdeOk
+
+            item.etCalle.text = calleOficial.uppercase()
+            item.etLocalidad.text = locNombre.uppercase()
+            item.etProvincia.text = provNombre.uppercase()
+
+            val et = item.etUbicacion
+            val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+
+            item.etUbicacion.setText(textoFinal, false)
+
+            val cursorPos = parteCalleYAltura.length.coerceIn(0, textoFinal.length)
+            et.inputType = InputType.TYPE_CLASS_PHONE
+            et.setSelection(cursorPos)
+            et.dismissDropDown()
+
+            et.post {
+                et.setSelection(cursorPos.coerceIn(0, et.text.length))
+                imm.restartInput(et)
+                imm.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT)
+            }
+
+            // 4. Respaldo si Gboard/MIUI ignora restartInput mientras está desplegado:
+            et.postDelayed({
+                if (et.hasFocus()) {
+                    val pos = cursorPos.coerceIn(0, et.text.length)
+                    if (et.selectionStart != pos) {
+                        et.setSelection(pos)
+                    }
+                    imm.restartInput(et)
+                }
+            }, 120L)
+
+            if (alturaEnQuery.isNotEmpty()) {
+                item.etAlturaInput.setText(alturaEnQuery)
+                item.etAltura.text = alturaEnQuery
+            } else {
+                item.etAlturaInput.setText("")
+                item.etAltura.text = ""
+            }
+
+            val rolOriginal = item.root.tag?.toString().orEmpty()
+
+            val geoVerificado = ActaViewModel.DomicilioVerificadoGeo(
+                calle = limpiarGeo(sugerencia.calle),
+                altura = alturaEnQuery.ifEmpty { item.etAlturaInput.text.toString().trim() },
+                localidad = limpiarGeo(sugerencia.localidadNombre),
+                provincia = limpiarGeo(sugerencia.provinciaNombre),
+                calleId = sugerencia.calleId,
+                textoFormateado = textoFinal
+            )
+
+            item.etUbicacion.tag = geoVerificado
+            if (rolOriginal.isNotBlank()) {
+                actaViewModel.domiciliosVerificadosGeo[rolOriginal] = geoVerificado
+            }
+
+            actualizarDesgloseDireccion(sugerencia, item)
+
+            item.etUbicacion.error = null
+            item.etUbicacion.dismissDropDown()
+        }
+       
+
+        item.etAlturaInput.doAfterTextChanged {
+            val altura = it.toString()
+            item.etAltura.text = altura
         }
 
         // Lógica de Licencia
@@ -468,9 +843,9 @@ class InfractorFragment : Fragment() {
             }
         }
 
-        item.cardUbicacion.setOnClickListener {
-            item.containerUbicacionExtra.isVisible = !item.containerUbicacionExtra.isVisible
-        }
+        // Se ocultan las interacciones de ubicación extra según pedido
+        item.cardUbicacion.isVisible = false
+        item.containerUbicacionExtra.isVisible = false
 
         item.btnEscanearDNI.setOnClickListener {
             activeScanningBinding = item
@@ -717,16 +1092,18 @@ class InfractorFragment : Fragment() {
         item.etCP.doAfterTextChanged { actualizarResumen() }
 
         // Configurar auto-scroll para este formulario
-        configurarAutoScrollEnCampos(item)
+        configurarAutoScrollEnCampos(item) { texto ->
+            calleVerificadaInterna = actualizarDesgloseDireccion(texto, item)
+        }
     }
 
-    private fun configurarAutoScrollEnCampos(item: ItemDatosVinculoBinding) {
+    private fun configurarAutoScrollEnCampos(item: ItemDatosVinculoBinding, onUbicacionLostFocus: ((String) -> Unit)? = null) {
         val inputs = listOf(
             item.etNombre to item.tvTituloFormulario,
             item.etDni to null,
             item.etLicencia to null,
-            item.etCalle to null,
-            item.etCalleNro to null,
+            item.etUbicacion to null,
+            item.etAlturaInput to null,
             item.autoCompletePais to null,
             item.autoCompleteProvincia to null,
             item.autoCompletePartido to null,
@@ -737,14 +1114,31 @@ class InfractorFragment : Fragment() {
         inputs.forEach { (editText, target) ->
             // Restaurar click para mostrar dropdown si es AutoComplete
             if (editText is AutoCompleteTextView) {
-                editText.setOnClickListener { 
-                    if (!editText.isPopupShowing) editText.showDropDown() 
+                editText.setOnClickListener {
+                    if (!editText.isPopupShowing) {
+                        if (editText == item.etUbicacion) {
+                            if (editText.text.length >= 3) editText.showDropDown()
+                        } else {
+                            editText.showDropDown()
+                        }
+                    }
                 }
             }
 
             editText.setOnFocusChangeListener { view, hasFocus ->
                 if (hasFocus) {
-                    (view as? AutoCompleteTextView)?.showDropDown()
+                    if (view == item.etUbicacion) {
+                        currentCalleEditText = item.etUbicacion
+                        currentCalleBinding = item
+                    }
+                    
+                    // Solo mostrar dropdown automático si no es el buscador de ubicación
+                    // O si el buscador ya tiene texto suficiente
+                    if (view is AutoCompleteTextView && view != item.etUbicacion) {
+                        view.showDropDown()
+                    } else if (view == item.etUbicacion && item.etUbicacion.text.length >= 3) {
+                        item.etUbicacion.showDropDown()
+                    }
 
                     if (editText.text.isNotEmpty()) {
                         editText.post {
@@ -756,14 +1150,16 @@ class InfractorFragment : Fragment() {
                 } else {
                     view.setBackgroundResource(0)
                     // Normalización a MAYÚSCULAS para AutoCompleteTextView (Calles, Localidades, etc.)
+                    // Excepto para el buscador de ubicación que mantiene formato original
                     if (view is AutoCompleteTextView) {
-                        val texto = view.text.toString().trim().uppercase()
-                        if (texto.isNotEmpty() && view.text.toString() != texto) {
-                            view.setText(texto, false)
-                        }
-                        // Disparar validación de calle si corresponde
-                        if (view == item.autoCompletePartido || view == item.autoCompleteLocalidad) {
-                            configurarValidacionCalle(item)
+                        val texto = view.text.toString().trim()
+                        if (view != item.etUbicacion) {
+                            val textoUpper = texto.uppercase()
+                            if (texto.isNotEmpty() && view.text.toString() != textoUpper) {
+                                view.setText(textoUpper, false)
+                            }
+                        } else {
+                            onUbicacionLostFocus?.invoke(texto) ?: actualizarDesgloseDireccion(texto, item)
                         }
                     }
                 }
@@ -808,22 +1204,55 @@ class InfractorFragment : Fragment() {
                 
                 seleccionados.add(rolOriginal)
 
+                // Asegurar que el desglose esté actualizado antes de guardar
+                //actualizarDesgloseDireccion(item.etUbicacion.text.toString(), item)
+
+                val textoActual = item.etUbicacion.text.toString().trim()
+                val geoGuardado = actaViewModel.domiciliosVerificadosGeo[rolOriginal]
+                    ?: (item.etUbicacion.tag as? ActaViewModel.DomicilioVerificadoGeo)
+
+                val coincideConSeleccion = geoGuardado != null &&
+                        (textoActual == geoGuardado.textoFormateado.trim() ||
+                                limpiarGeo(textoActual).startsWith(geoGuardado.calle, ignoreCase = true))
+
+                if (geoGuardado != null && coincideConSeleccion && geoGuardado.localidad.isNotBlank()) {
+                    val alturaFinal = item.etAlturaInput.text.toString().trim()
+                        .ifEmpty { geoGuardado.altura }
+                        .ifEmpty { item.etAltura.text.toString().trim() }
+
+                    item.etCalle.text = geoGuardado.calle.uppercase()
+                    item.etAltura.text = alturaFinal
+                    item.etLocalidad.text = geoGuardado.localidad.uppercase()
+                    item.autoCompleteLocalidad.setText(geoGuardado.localidad.uppercase(), false)
+                    item.autoCompletePartido.setText(geoGuardado.localidad.uppercase(), false)
+
+                    if (geoGuardado.provincia.isNotBlank()) {
+                        item.etProvincia.text = geoGuardado.provincia.uppercase()
+                        item.autoCompleteProvincia.setText(geoGuardado.provincia.uppercase(), false)
+                    }
+                } else if (textoActual.isNotBlank()) {
+                    // Fallback solo para direcciones cargadas manualmente sin click en sugerencia
+                    actualizarDesgloseDireccion(textoActual, item)
+                }
+
                 val persona = PersonaVinculada(
                     nombre = item.etNombre.text.toString(),
                     dni = item.etDni.text.toString(),
                     tieneLicencia = item.chipGroupLicencia.checkedChipId == R.id.chipLicenciaSi,
                     nroLicencia = item.etLicencia.text.toString(),
                     calle = item.etCalle.text.toString(),
-                    altura = item.etCalleNro.text.toString(),
+                    altura = item.etAltura.text.toString(),
                     pais = item.autoCompletePais.text.toString(),
-                    provincia = item.autoCompleteProvincia.text.toString(),
+                    provincia = item.etProvincia.text.toString(),
                     partido = item.autoCompletePartido.text.toString(),
-                    localidad = item.autoCompleteLocalidad.text.toString(),
+                    localidad = item.etLocalidad.text.toString(),
                     cp = item.etCP.text.toString(),
+                    idCalle = (geoGuardado?.calleId?.toIntOrNull()),
                     idPais = (item.autoCompletePais.tag as? Int),
                     idProvincia = (item.autoCompleteProvincia.tag as? Int),
                     idPartido = (item.autoCompletePartido.tag as? Int),
-                    idLocalidad = (item.autoCompleteLocalidad.tag as? Int)
+                    idLocalidad = (item.autoCompleteLocalidad.tag as? Int),
+                    tipoVinculo = rolOriginal
                 )
                 nuevosDatosMap[rolOriginal] = persona
             }
@@ -838,6 +1267,7 @@ class InfractorFragment : Fragment() {
                 actaViewModel.tieneLicencia = primeraPersona.tieneLicencia
                 actaViewModel.nroLicencia = primeraPersona.nroLicencia
                 actaViewModel.calleInfractor = primeraPersona.calle
+                actaViewModel.idCalleInfractor = primeraPersona.idCalle
                 actaViewModel.alturaInfractor = primeraPersona.altura
                 actaViewModel.provinciaInfractor = primeraPersona.provincia
                 actaViewModel.idProvinciaInfractor = primeraPersona.idProvincia
@@ -858,10 +1288,12 @@ class InfractorFragment : Fragment() {
             actaViewModel.tieneLicencia = false
             actaViewModel.nroLicencia = ""
             actaViewModel.calleInfractor = ""
+            actaViewModel.idCalleInfractor = null
             actaViewModel.alturaInfractor = ""
             actaViewModel.idProvinciaInfractor = null
             actaViewModel.idPartidoInfractor = null
             actaViewModel.idLocalidadInfractor = null
+            actaViewModel.idPaisInfractor = null
         }
     }
 
@@ -888,11 +1320,16 @@ class InfractorFragment : Fragment() {
                     }
 
                     // Limpiar calle y nro al escanear un nuevo DNI para evitar datos cruzados
-                    item.etCalle.text?.clear()
-                    item.etCalleNro.text?.clear()
+                    item.etUbicacion.text?.clear()
+                    item.etAlturaInput.text?.clear()
+                    item.etCalle.text = ""
+                    item.etAltura.text = ""
+                    item.etLocalidad.text = ""
+                    item.etProvincia.text = ""
+                    calleVerificadaInterna.isEmpty()
                     
-                    // Foco en la calle para continuar la carga
-                    item.etCalle.requestFocus()
+                    // Foco en la ubicación para continuar la carga
+                    item.etUbicacion.requestFocus()
 
                     Toast.makeText(requireContext(), "DNI Escaneado: $dni", Toast.LENGTH_SHORT).show()
                 } else {
@@ -906,26 +1343,185 @@ class InfractorFragment : Fragment() {
     }
 
     private fun configurarValidacionCalle(item: ItemDatosVinculoBinding) {
-        val partido = item.autoCompletePartido.text.toString()
-        val localidad = item.autoCompleteLocalidad.text.toString()
-        val autoCompleteCalle = item.etCalle
-
-        if (partido.equals("CHIVILCOY", ignoreCase = true) && localidad.equals("CHIVILCOY", ignoreCase = true)) {
-            // Validación estricta contra catálogo de calles
-            autoCompleteCalle.setValidator(object : android.widget.AutoCompleteTextView.Validator {
-                override fun isValid(text: CharSequence?): Boolean {
-                    val validas = actaViewModel.callesStrings.value ?: emptyList()
-                    return validas.any { it.equals(text?.toString(), ignoreCase = true) }
-                }
-                override fun fixText(invalidText: CharSequence?): CharSequence {
-                    return ""
-                }
-            })
-        } else {
-            // Entrada libre para otras localidades
-            autoCompleteCalle.setValidator(null)
-        }
+        // Validación deshabilitada para permitir búsqueda nacional dinámica
     }
+
+
+    /**
+     * Procesa una dirección completa (Calle, Localidad, Provincia) y desglosa
+     * la información en los campos internos y etiquetas visuales.
+     */
+
+    private fun limpiarGeo(raw: String?): String =
+        raw.orEmpty()
+            .replace("\u00AD", "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private fun actualizarDesgloseDireccion(
+        sugerencia: com.chivilcoyactas.net.CalleSugerencia,
+        item: ItemDatosVinculoBinding
+    ): String {
+        val textoBase = sugerencia.texto?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(
+                sugerencia.calle?.takeIf { it.isNotBlank() },
+                sugerencia.localidadNombre?.takeIf { it.isNotBlank() },
+                sugerencia.provinciaNombre?.takeIf { it.isNotBlank() }
+            ).joinToString(", ")
+
+        val calleFinal = actualizarDesgloseDireccion(textoBase, item)
+
+        val locLimpia = limpiarGeo(sugerencia.localidadNombre)
+        val provLimpia = limpiarGeo(sugerencia.provinciaNombre)
+        if (locLimpia.isNotEmpty()) {
+            val locUpper = locLimpia.uppercase()
+            item.etLocalidad.text = locUpper
+            item.autoCompleteLocalidad.setText(locUpper, false)
+            item.autoCompletePartido.setText(locUpper, false)
+        }
+        if (provLimpia.isNotEmpty()) {
+            val provUpper = provLimpia.uppercase()
+            item.etProvincia.text = provUpper
+            item.autoCompleteProvincia.setText(provUpper, false)
+        }
+        return calleFinal
+    }
+
+    private fun actualizarDesgloseDireccion(
+        texto: String,
+        item: ItemDatosVinculoBinding
+    ): String {
+        val limpio = limpiarGeo(texto)
+        if (limpio.isBlank()) {
+            item.etCalle.text = ""
+            item.etLocalidad.text = ""
+            item.etProvincia.text = ""
+            item.autoCompleteLocalidad.setText("", false)
+            item.autoCompleteProvincia.setText("", false)
+            item.autoCompletePartido.setText("", false)
+            item.autoCompleteLocalidad.tag = null
+            item.autoCompletePartido.tag = null
+            item.autoCompleteProvincia.tag = null
+            return ""
+        }
+
+        val partes = limpio.split(",").map { it.trim() }
+        val primerSegmento = partes.firstOrNull().orEmpty()
+        val matchAltura = Regex("^(.*?)\\s+(\\d{1,5})$").find(primerSegmento)
+        val calleFinal = (matchAltura?.groups?.get(1)?.value ?: primerSegmento).trim()
+        val alturaFinal = matchAltura?.groups?.get(2)?.value.orEmpty()
+
+        val localidad = if (partes.size >= 2) partes[1] else "CHIVILCOY"
+        val provincia = if (partes.size >= 3) partes.subList(2, partes.size).joinToString(", ") else "BUENOS AIRES"
+
+        val locUpper = localidad.uppercase()
+        val provUpper = provincia.uppercase()
+
+        item.etCalle.text = calleFinal.uppercase()
+        item.etAltura.text = if (alturaFinal.isNotEmpty()) alturaFinal else item.etAlturaInput.text.toString()
+        item.etLocalidad.text = locUpper
+        item.etProvincia.text = provUpper
+        item.autoCompleteLocalidad.setText(locUpper, false)
+        item.autoCompleteProvincia.setText(provUpper, false)
+        item.autoCompletePartido.setText(locUpper, false)
+
+        if (locUpper.contains("CHIVILCOY")) {
+            item.etCP.setText("6620")
+            item.autoCompleteLocalidad.tag = 1
+            item.autoCompletePartido.tag = 1
+            item.autoCompleteProvincia.tag = 2
+            item.autoCompletePais.tag = 1
+        } else {
+            if (item.etCP.text.toString() == "6620") item.etCP.setText("")
+        }
+
+        val expandirManual = {
+            item.containerUbicacionExtra.visibility = android.view.View.VISIBLE
+            item.tilAlturaInput.visibility = android.view.View.VISIBLE
+        }
+        item.etLocalidad.setOnClickListener { expandirManual() }
+        item.etProvincia.setOnClickListener { expandirManual() }
+        item.etCalle.setOnClickListener { expandirManual() }
+
+        return calleFinal
+    }
+   /* private fun actualizarDesgloseDireccion(texto: String, item: ItemDatosVinculoBinding): String {
+        if (texto.isBlank()) {
+            item.etCalle.text = ""
+            item.etLocalidad.text = ""
+            item.etProvincia.text = ""
+            item.autoCompleteLocalidad.setText("", false)
+            item.autoCompleteProvincia.setText("", false)
+            item.autoCompletePartido.setText("", false)
+            item.autoCompleteLocalidad.tag = null
+            item.autoCompletePartido.tag = null
+            item.autoCompleteProvincia.tag = null
+            return ""
+        }
+
+        // 1. Extraer altura si existe (puede estar antes de la primera coma)
+        // Ej: "Rivadavia 450, Mercedes, Buenos Aires"
+        val partes = texto.split(",").map { it.trim() }
+        val primerSegmento = partes[0]
+        
+        // Regex que busca número al final del primer segmento
+        val matchAltura = Regex("^(.*?)\\s+(\\d{1,5})$").find(primerSegmento)
+        
+        val calleFinal = (matchAltura?.groups?.get(1)?.value ?: primerSegmento).trim()
+        val alturaFinal = matchAltura?.groups?.get(2)?.value ?: ""
+        
+        val localidad: String
+        val provincia: String
+
+        if (partes.size >= 3) {
+            localidad = partes[1]
+            provincia = partes.subList(2, partes.size).joinToString(", ")
+        } else if (partes.size == 2) {
+            localidad = partes[1]
+            provincia = "BUENOS AIRES"
+        } else {
+            localidad = "CHIVILCOY"
+            provincia = "BUENOS AIRES"
+        }
+
+        item.etCalle.text = calleFinal.uppercase()
+        // Si no hay altura en el texto de entrada, mantenemos la que esté en el input manual (si existe)
+        item.etAltura.text = if (alturaFinal.isNotEmpty()) alturaFinal else item.etAlturaInput.text.toString()
+        item.etLocalidad.text = localidad.uppercase()
+        item.etProvincia.text = provincia.uppercase()
+
+        // Sincronizar campos ocultos para persistencia
+        item.autoCompleteLocalidad.setText(localidad.uppercase(), false)
+        item.autoCompleteProvincia.setText(provincia.uppercase(), false)
+        item.autoCompletePartido.setText(localidad.uppercase(), false)
+
+        // 2. Inteligencia de IDs de Catálogo
+        val locUpper = localidad.uppercase()
+        val provUpper = provincia.uppercase()
+
+        if (locUpper.contains("CHIVILCOY")) {
+            item.etCP.setText("6620")
+            item.autoCompleteLocalidad.tag = 1
+            item.autoCompletePartido.tag = 1
+            item.autoCompleteProvincia.tag = 2
+            item.autoCompletePais.tag = 1
+        } else {
+            // Si es nacional, intentamos buscar en los adaptadores si ya tienen datos (opcional)
+            // Por ahora, reseteamos tags para que el inspector elija si es necesario
+            if (item.etCP.text.toString() == "6620") item.etCP.setText("")
+        }
+
+        // Habilitar la expansión manual al tocar los labels
+        val expandirManual = {
+            item.containerUbicacionExtra.visibility = android.view.View.VISIBLE
+            item.tilAlturaInput.visibility = android.view.View.VISIBLE
+        }
+        item.etLocalidad.setOnClickListener { expandirManual() }
+        item.etProvincia.setOnClickListener { expandirManual() }
+        item.etCalle.setOnClickListener { expandirManual() }
+
+        return calleFinal
+    }*/
 
     private fun crearAdapterLimitado(lista: List<String>): ArrayAdapter<String> {
         return object : ArrayAdapter<String>(

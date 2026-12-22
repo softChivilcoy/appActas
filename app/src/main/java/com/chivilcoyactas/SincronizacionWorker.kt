@@ -150,32 +150,14 @@ class SincronizacionWorker(
             )
 
             if (response.isSuccessful && response.body()?.success == true) {
-                val serverId = response.body()?.realId
+                val serverId = response.body()?.realId ?: -1L
                 Log.d("WORKER_SINCRO", "✅ Acta #$actaIdLocal enviada con éxito a Laravel. Server ID: $serverId")
 
-                val esSecuestroDerivado = actaCompletaDb.medidasPreventivas?.esSecuestroDerivado == true || 
-                                          (actaCompletaDb.secuestro.isNotEmpty() && actaCompletaDb.vehiculo == null)
-
-                // 🚀 LÓGICA DE PERSISTENCIA CORREGIDA
-                if (esSecuestroDerivado || actaCompletaDb.cabecera.estadoEnvio == "BORRADOR") {
-                    
-                    // Solo evitamos la actualización si YA tiene el estado ENVIADA y YA tiene el ID de servidor correcto.
-                    if (actaCompletaDb.cabecera.estadoEnvio == "ENVIADA" && 
-                        actaCompletaDb.cabecera.idServer == serverId && 
-                        esSecuestroDerivado) {
-                        Log.d("WORKER_SINCRO", "Acta $actaIdLocal ya estaba sincronizada correctamente en Room.")
-                    } else {
-                        // Si es BORRADOR o falta el idServer, actualizamos/vinculamos.
-                        val nuevoEstado = if (actaCompletaDb.cabecera.estadoEnvio == "BORRADOR") "BORRADOR" else "ENVIADA"
-                        db.actaDao().actualizarEstadoEnvio(actaIdLocal, nuevoEstado, serverId, currentHash)
-                        Log.d("WORKER_SINCRO", "Acta $actaIdLocal vinculada con ID Server $serverId. Hash guardado: $currentHash")
-                    }
-                } else {
-                    // Si es un acta común ya finalizada, limpiamos Room para liberar espacio
-                    db.actaDao().eliminarActaLocalCompletaConArchivos(actaIdLocal)
-                    Log.d("WORKER_SINCRO", "Acta local #$actaIdLocal eliminada de Room.")
-                }
-
+                // 🚀 LÓGICA DE PERSISTENCIA EQUILIBRADA:
+                // Marcamos como ENVIADO para que aparezca en la Hoja de Ruta del dispositivo,
+                // pero borramos las fotos físicas (archivos .jpg) para liberar espacio.
+                db.actaDao().marcarComoEnviadaYLimpiarMedia(actaIdLocal, serverId, currentHash)
+                Log.d("WORKER_SINCRO", "Acta $actaIdLocal persistida como ENVIADA. Fotos físicas eliminadas.")
 
                 return@withContext Result.success()
             }

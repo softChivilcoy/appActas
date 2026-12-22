@@ -10,6 +10,8 @@ data class InfractorDto(
     @SerializedName("provincia") val provincia: String,   // 🚀 AGREGADO
     @SerializedName("partido") val partido: String,       // 🚀 AGREGADO
     @SerializedName("localidad") val localidad: String,   // 🚀 AGREGADO
+    @SerializedName("partido_snap") val partidoSnap: String? = null, // 🚀 Añadido por paridad con BD
+    @SerializedName("idpartido") val idPartido: Int? = null,        // 🚀 Forzar clave para evitar Undefined Index
     @SerializedName("cp") val cp: String,                 // 🚀 AGREGADO
     @SerializedName("calle") val calle: String,
     @SerializedName("altura") val altura: String,
@@ -33,6 +35,8 @@ data class TestigoDto(
     @SerializedName("paisoriginal") val paisOriginal: String,             // 🚀 AGREGADO
     @SerializedName("domiciliooriginal") val domicilioOriginal: String,   // 👈 Sacados los guiones bajos
     @SerializedName("provinciaoriginal") val provinciaOriginal: String,
+    @SerializedName("snap_partido") val snapPartido: String? = null, // 🚀 Añadido por paridad con BD
+    @SerializedName("idpartidooriginal") val idPartidoOriginal: Int? = null,
     @SerializedName("partidooriginal") val partidoOriginal: String,      // 🚀 AGREGADO
     @SerializedName("localidadoriginal") val localidadOriginal: String,   // 👈 Sacados los guiones bajos
     @SerializedName("calleoriginal") val calleOriginal: String? = null,

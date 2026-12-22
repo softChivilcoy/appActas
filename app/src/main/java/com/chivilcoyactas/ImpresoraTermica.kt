@@ -208,8 +208,13 @@ class ImpresoraTermica {
             }
 
             // --- TEXTO LEGAL ---
+            val textoNormas = if (acta.tipoFormulario == TipoFormulario.TRANSITO) {
+                "normas de transito vigentes en"
+            } else {
+                "ordenanzas municipales vigentes"
+            }
             os.write("Se notifica la infraccion a las\n".toByteArray())
-            os.write("normas de transito vigentes en\n".toByteArray())
+            os.write("$textoNormas\n".toByteArray())
             os.write("el Partido de Chivilcoy.\n\n".toByteArray())
 
             // --- BLOQUE DE SEGURIDAD DIGITAL ---

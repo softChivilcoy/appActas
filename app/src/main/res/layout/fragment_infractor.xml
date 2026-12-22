@@ -31,7 +31,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                android:text="👤 DATOS DEL INFRACTOR"
+                android:text="@string/titulo_infractor"
                 android:textColor="?attr/colorPrimary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
@@ -56,7 +56,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
-                        android:text="RESPUESTA DEL INFRACTOR"
+                        android:text="@string/seccion_respuesta_infractor"
                         android:textColor="?attr/colorPrimary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -75,7 +75,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:gravity="center"
-                            android:text="Aporta"
+                            android:text="@string/chip_aporta"
                             android:textAlignment="center"
                             android:textSize="14sp"
                             app:chipIconVisible="false" />
@@ -86,7 +86,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:gravity="center"
-                            android:text="Se Niega"
+                            android:text="@string/chip_se_niega"
                             android:textAlignment="center"
                             android:textSize="14sp"
                             app:chipIconVisible="false" />
@@ -97,7 +97,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:gravity="center"
-                            android:text="No Está"
+                            android:text="@string/chip_no_esta"
                             android:textAlignment="center"
                             android:textSize="14sp"
                             app:chipIconVisible="false" />
@@ -106,33 +106,42 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <LinearLayout
+            <com.google.android.material.card.MaterialCardView
                 android:id="@+id/layoutVinculo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                android:orientation="vertical"
-                android:visibility="gone">
+                android:visibility="gone"
+                app:cardBackgroundColor="?attr/colorSurface"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:text="VÍNCULO CON EL LUGAR/OBJETO"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <androidx.gridlayout.widget.GridLayout
-                    android:id="@+id/containerVinculos"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_border_vinculos"
-                    android:padding="8dp"
-                    app:alignmentMode="alignMargins"
-                    app:columnCount="2"
-                    app:columnOrderPreserved="false" />
-            </LinearLayout>
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/seccion_vinculo"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <androidx.gridlayout.widget.GridLayout
+                        android:id="@+id/containerVinculos"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:alignmentMode="alignMargins"
+                        app:columnCount="2"
+                        app:columnOrderPreserved="false" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- CONTENEDOR PARA FORMULARIOS DINÁMICOS -->
             <LinearLayout
@@ -146,16 +155,17 @@
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Descripción / Motivo"
+                android:layout_marginBottom="16dp"
+                android:hint="@string/hint_motivo_infractor"
                 android:visibility="gone">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etObservaciones"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textCapWords|textNoSuggestions|textVisiblePassword"
                     android:gravity="top"
                     android:imeOptions="actionNext"
+                    android:inputType="textCapWords|textNoSuggestions|textVisiblePassword"
                     android:singleLine="true"
                     android:textColor="?attr/colorOnSurface" />
             </com.google.android.material.textfield.TextInputLayout>

@@ -31,77 +31,87 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:orientation="vertical"
-                android:padding="20dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:text="✍️ CIERRE DE ACTA"
+                    android:layout_marginBottom="16dp"
+                    android:text="@string/titulo_firma"
                     android:textColor="?attr/colorPrimary"
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="24dp"
-                    android:text="Revise los datos antes de pasar al modo firma."
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:text="Seleccione quién va a firmar:"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <!-- Contenedor para botones dinámicos con opción de borrado -->
-                <LinearLayout
-                    android:id="@+id/containerBotonesFirmas"
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="16dp"
-                    android:orientation="vertical">
-                    <!-- Se poblará dinámicamente desde el Fragment -->
-                </LinearLayout>
+                    app:cardBackgroundColor="?attr/colorSurface"
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorOutlineVariant"
+                    app:strokeWidth="1dp">
 
-                <com.google.android.material.checkbox.MaterialCheckBox
-                    android:id="@+id/checkSeNegoControlFirma"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="¿Se Negó al Control de Alcoholemia?"
-                    android:textSize="16sp"
-                    android:visibility="gone" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="12dp">
 
-                <com.google.android.material.checkbox.MaterialCheckBox
-                    android:id="@+id/checkSeNiegaAFirmar"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginBottom="24dp"
-                    android:text="El infractor se niega a firmar"
-                    android:textSize="16sp" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="16dp"
+                            android:text="@string/desc_firma"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="8dp"
+                            android:text="@string/label_quien_firma"
+                            android:textColor="?attr/colorPrimary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <!-- Contenedor para botones dinámicos con opción de borrado -->
+                        <LinearLayout
+                            android:id="@+id/containerBotonesFirmas"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="12dp"
+                            android:orientation="vertical">
+                            <!-- Se poblará dinámicamente desde el Fragment -->
+                        </LinearLayout>
+
+                        <com.google.android.material.checkbox.MaterialCheckBox
+                            android:id="@+id/checkSeNegoControlFirma"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/check_se_nego_alcohol"
+                            android:textSize="14sp"
+                            android:visibility="gone" />
+
+                        <com.google.android.material.checkbox.MaterialCheckBox
+                            android:id="@+id/checkSeNiegaAFirmar"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/check_se_niega_firmar"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
-
-        <com.google.android.material.divider.MaterialDivider
-            android:id="@+id/dividerPrep"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:layout_constraintBottom_toTopOf="@id/bottomBarPrep" />
 
         <LinearLayout
             android:id="@+id/bottomBarPrep"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?android:attr/windowBackground"
+            android:elevation="16dp"
             android:orientation="vertical"
-            android:padding="16dp"
+            android:padding="12dp"
             app:layout_constraintBottom_toBottomOf="parent">
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -117,15 +127,16 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnIrAFirmar"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
+                android:layout_height="64dp"
                 android:backgroundTint="?attr/colorPrimary"
-                android:text="FINALIZAR ACTA"
-                android:textSize="18sp"
+                android:text="@string/btn_finalizar_acta"
+                android:textSize="16sp"
                 android:textStyle="bold"
                 app:cornerRadius="12dp"
                 app:icon="@drawable/ic_arrow_forward"
                 app:iconGravity="textEnd"
-                app:iconSize="24dp"
+                app:iconPadding="8dp"
+                app:iconSize="20dp"
                 app:iconTint="@android:color/white" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
@@ -153,27 +164,27 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:gravity="center"
-                    android:text="📝 RESUMEN DE INFRACCIÓN"
+                    android:layout_marginBottom="16dp"
+                    android:text="@string/titulo_resumen"
                     android:textColor="?attr/colorPrimary"
-                    android:textSize="18sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <!-- Mini Resumen para validez legal -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                    app:cardCornerRadius="8dp"
+                    android:layout_marginBottom="16dp"
+                    app:cardBackgroundColor="?attr/colorSurface"
+                    app:cardCornerRadius="12dp"
                     app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
+                    app:strokeColor="?attr/colorOutlineVariant"
+                    app:strokeWidth="1dp">
 
                     <TextView
                         android:id="@+id/tvResumenActa"
@@ -189,15 +200,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="16dp"
-                    android:text="Al firmar, usted se da por notificado de la presente infracción. La firma no implica aceptación de la culpa, sino recepción de la notificación."
+                    android:text="@string/aviso_legal_firma"
                     android:textSize="12sp"
                     android:textStyle="italic" />
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:cardCornerRadius="8dp"
-                    app:cardElevation="4dp"
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="0dp"
                     app:strokeColor="?attr/colorPrimary"
                     app:strokeWidth="2dp">
 
@@ -206,8 +217,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="300dp"
                         android:background="?attr/colorSurface"
-                        app:penColor="?attr/colorOnSurface"
-                        android:saveEnabled="false" />
+                        android:saveEnabled="false"
+                        app:penColor="?attr/colorOnSurface" />
                 </com.google.android.material.card.MaterialCardView>
 
                 <com.google.android.material.button.MaterialButton
@@ -217,7 +228,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="end"
                     android:layout_marginTop="8dp"
-                    android:text="BORRAR FIRMA"
+                    android:text="@string/btn_borrar_firma"
                     android:textColor="?attr/colorError"
                     android:textSize="14sp"
                     app:icon="@android:drawable/ic_menu_revert"
@@ -226,19 +237,14 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
-        <com.google.android.material.divider.MaterialDivider
-            android:id="@+id/dividerFirma"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:layout_constraintBottom_toTopOf="@id/bottomBarFirma" />
-
         <LinearLayout
             android:id="@+id/bottomBarFirma"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?android:attr/windowBackground"
+            android:elevation="16dp"
             android:orientation="vertical"
-            android:padding="16dp"
+            android:padding="12dp"
             app:layout_constraintBottom_toBottomOf="parent">
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -261,9 +267,9 @@
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
                     android:layout_height="64dp"
-                    android:layout_marginEnd="12dp"
+                    android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:text="VOLVER"
+                    android:text="@string/btn_volver"
                     android:textSize="14sp"
                     app:cornerRadius="12dp"
                     app:icon="@drawable/ic_arrow_back_thin"
@@ -276,13 +282,14 @@
                     android:layout_weight="2"
                     android:backgroundTint="?attr/colorPrimary"
                     android:enabled="false"
-                    android:text="CONFIRMAR FIRMA"
+                    android:text="@string/btn_confirmar_firma"
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:visibility="visible"
                     app:cornerRadius="12dp"
                     app:icon="@drawable/ic_arrow_forward"
                     app:iconGravity="textEnd"
+                    app:iconPadding="8dp"
                     app:iconTint="@android:color/white" />
             </LinearLayout>
         </LinearLayout>

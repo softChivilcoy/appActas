@@ -45,6 +45,7 @@ data class ActaBorradorDto(
     @SerializedName("idLocalidad") val idLocalidad: Int?,
     @SerializedName("nombreCalle") val nombreCalle: String?,
     @SerializedName("alturaCalle") val alturaCalle: String?,
+    @SerializedName("idCalle") val idCalle: String?, // 🚀 NUEVO
     @SerializedName("detalleReferencia") val detalleReferencia: String?,
     @SerializedName("detalleFalta") val detalleFalta: String?,
     @SerializedName("observaciones") val observaciones: String?,
@@ -61,6 +62,8 @@ data class ActaBorradorDto(
     @SerializedName("comercio") val comercio: ComercioBorradorDto? = null,
     @SerializedName("catastro") val catastro: CatastroBorradorDto? = null,
     @SerializedName("esSecuestroDerivado") val esSecuestroDerivado: Boolean? = false,
+    @SerializedName("localidad") val localidad: String? = null,
+    @SerializedName("provincia") val provincia: String? = null,
     @SerializedName("vehiculo") val vehiculo: List<VehiculoBorradorDto>? = emptyList(),
     @SerializedName("alcoholemia") val alcoholemia: AlcoholemiaBorradorDto? = null,
     @SerializedName("medidaPreventiva") val medidaPreventiva: MedidaPreventivaBorradorDto? = null

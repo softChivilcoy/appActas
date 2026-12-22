@@ -135,6 +135,8 @@ class FirmaFragment : Fragment() {
                 // Cuando hay firma, mostramos el botón y lo habilitamos
                 binding.btnFinalizarActa.visibility = View.VISIBLE
                 habilitarBotonFinalizar(true)
+                // Persistencia temporal para rotación
+                actaViewModel.tempSignatureBitmap = binding.signaturePad.signatureBitmap
             }
 
             override fun onClear() {
@@ -142,8 +144,16 @@ class FirmaFragment : Fragment() {
                 binding.btnFinalizarActa.visibility = View.GONE
                 habilitarBotonFinalizar(false)
                 handlerLongPress.removeCallbacks(runnableFinalizar)
+                actaViewModel.tempSignatureBitmap = null
             }
         })
+
+        // Restaurar firma si el ViewModel tiene un bitmap temporal (Cambio de orientación)
+        if (binding.layoutModoFirma.visibility == View.VISIBLE && actaViewModel.tempSignatureBitmap != null) {
+            binding.signaturePad.signatureBitmap = actaViewModel.tempSignatureBitmap
+            binding.btnFinalizarActa.visibility = View.VISIBLE
+            habilitarBotonFinalizar(true)
+        }
 
         // Listener para el botón BORRAR
         binding.btnLimpiarFirma.setOnClickListener {
@@ -489,6 +499,7 @@ class FirmaFragment : Fragment() {
         binding.layoutPreparacionFirma.visibility = View.GONE
         binding.layoutModoFirma.visibility = View.VISIBLE
         binding.signaturePad.clear()
+        actaViewModel.tempSignatureBitmap = null // Reset al entrar a un nuevo modo de firma
         habilitarBotonFinalizar(false)
     }
 
@@ -556,6 +567,8 @@ class FirmaFragment : Fragment() {
         val bitmapFirma = binding.signaturePad.transparentSignatureBitmap
         val identificadorFirma = if (esFirmaTestigo) "testigo_$testigoIndexActual" else "vinculo_$claveVinculoActual"
         val ruta = guardarFirmaEnDisco(bitmapFirma, identificadorFirma)
+
+        actaViewModel.tempSignatureBitmap = null
 
         // 2. Persistir en ViewModel (Borrando la anterior si existía para evitar huérfanos)
         if (esFirmaTestigo) {

@@ -34,6 +34,9 @@ class HojaRutaFragment : Fragment() {
     private val actaViewModel: ActaViewModel by activityViewModels()
     private lateinit var adapter: HojaRutaAdapter
 
+    private var modoFiltro: String = "PENDIENTES" // PENDIENTES o REALIZADAS
+    private var listaCompleta: List<ItemHojaRuta> = emptyList()
+
     private var connectivityManager: ConnectivityManager? = null
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: android.net.Network) {
@@ -62,19 +65,55 @@ class HojaRutaFragment : Fragment() {
 
         adapter = HojaRutaAdapter(
             items = emptyList(),
-            onItemClick = { item -> descargarActaYContinuar(item) }
+            onItemClick = { item -> 
+                val esTransito = actaViewModel.tipoFormulario == TipoFormulario.TRANSITO
+                val esEnviada = item.estadoTexto?.startsWith("ENVIAD", ignoreCase = true) == true
+                
+                if (modoFiltro == "REALIZADAS") {
+                    Toast.makeText(context, "Las actas finalizadas no pueden editarse.", Toast.LENGTH_SHORT).show()
+                    return@HojaRutaAdapter
+                }
+
+                if (esTransito) {
+                    if (esEnviada) {
+                        if (item.esSecuestroDerivado) {
+                            descargarActaYContinuar(item)
+                        } else {
+                            Toast.makeText(context, "Acta enviada finalizada.", Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        descargarActaYContinuar(item)
+                    }
+                } else {
+                    if (!esEnviada) {
+                        descargarActaYContinuar(item)
+                    } else {
+                        Toast.makeText(context, "Las inspecciones enviadas no pueden editarse.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
         )
         binding.rvHojaRuta.layoutManager = LinearLayoutManager(requireContext())
         binding.rvHojaRuta.adapter = adapter
 
         // 🚀 Configurar el Filtro de Búsqueda
-        binding.etBuscar.doOnTextChanged { text, _, _, _ ->
-            adapter.filtrar(text.toString())
+        binding.etBuscar.doOnTextChanged { _, _, _, _ ->
+            actualizarUI()
         }
 
         binding.btnActualizar.setOnClickListener { 
             binding.etBuscar.text?.clear()
             actualizarLista()
+        }
+
+        binding.btnVerPendientes.setOnClickListener {
+            modoFiltro = "PENDIENTES"
+            actualizarUI()
+        }
+
+        binding.btnVerRealizadas.setOnClickListener {
+            modoFiltro = "REALIZADAS"
+            actualizarUI()
         }
 
         binding.btnVolver.setOnClickListener { 
@@ -89,7 +128,125 @@ class HojaRutaFragment : Fragment() {
         lifecycleScope.launch {
             actualizarLista()
         }
+
+        observarActasDelDia()
     }
+
+    private fun observarActasDelDia() {
+        actaViewModel.obtenerResumenActasDelDia().observe(viewLifecycleOwner) { resúmenes ->
+            actualizarListaConDatos(resúmenes)
+        }
+    }
+
+    private fun actualizarListaConDatos(resúmenesLocales: List<ResumenActaDiaria>) {
+        val esTransito = actaViewModel.tipoFormulario == TipoFormulario.TRANSITO
+
+        val itemsDelDia = resúmenesLocales.mapNotNull { res ->
+            val idRep = res.idReparticion ?: 0
+            // Un acta es de Tránsito si: Es Rep 1, O es una derivación pendiente, O ya tiene un secuestro realizado.
+            val itemEsTransito = (idRep == 1 || res.esSecuestroDerivado || res.tieneSecuestro || (idRep == 0 && res.tipoActa == 1))
+
+            // 🚀 Filtrado estricto por módulo: Si el acta no pertenece al módulo actual (Tránsito vs Inspección), se ignora.
+            // Esto evita que un secuestro derivado (Tránsito) aparezca en la Hoja de Ruta de Inspección.
+            if (itemEsTransito != esTransito) return@mapNotNull null
+
+            ItemHojaRuta(
+                id = res.idServer ?: res.idLocal,
+                nroActa = res.nroActa,
+                calle = res.nombreCalle,
+                altura = res.alturaCalle?.toString(),
+                motivo = if (itemEsTransito) "Infracción de Tránsito" else "Inspección General",
+                infractorNombre = res.nombreInfractor,
+                fecha = res.hora,
+                estadoTexto = res.estadoEnvio,
+                origen = TipoOrigenItem.LOCAL_BORRADOR,
+                esSecuestroDerivado = res.esSecuestroDerivado,
+                dominio = res.dominio
+            )
+        }
+        
+        val idsServerLocales = resúmenesLocales.mapNotNull { it.idServer }.toSet()
+        val remotosSinLocal = actaViewModel.ultimosRemotosDescargados
+            .filter { rem -> 
+                // 1. Evitar duplicados con locales
+                if (idsServerLocales.contains(rem.id)) return@filter false
+                
+                // 2. 🚀 Filtro de seguridad: Re-verificar que el remoto pertenezca al módulo actual
+                // (Evita que remotos de Tránsito queden "pegados" al entrar por Inspección)
+                val b = rem.borrador
+                if (b != null) {
+                    val idRep = b.idReparticion ?: 0
+                    val itemEsTransito = (idRep == 1 || b.esSecuestroDerivado == true || (idRep == 0 && b.tipoActa == 1))
+                    itemEsTransito == esTransito
+                } else {
+                    true
+                }
+            }
+
+        listaCompleta = itemsDelDia + remotosSinLocal
+        
+        // Recalcular contadores basados exactamente en la lógica de filtrado
+        val pendientesCount = listaCompleta.count { item ->
+            val esEnviada = item.estadoTexto?.startsWith("ENVIAD", ignoreCase = true) == true
+            if (esTransito) {
+                !esEnviada || (esEnviada && item.esSecuestroDerivado)
+            } else {
+                !esEnviada
+            }
+        }
+        
+        val realizadasCount = listaCompleta.count { item ->
+            val esEnviada = item.estadoTexto?.startsWith("ENVIAD", ignoreCase = true) == true
+            if (esTransito) {
+                esEnviada && !item.esSecuestroDerivado
+            } else {
+                esEnviada
+            }
+        }
+
+        binding.tvTotalPendientes.text = pendientesCount.toString()
+        binding.tvTotalRealizadas.text = realizadasCount.toString()
+
+        actualizarUI()
+    }
+
+    private fun actualizarUI() {
+        val esTransito = actaViewModel.tipoFormulario == TipoFormulario.TRANSITO
+        
+        val filtrada = listaCompleta.filter { item ->
+            val esEnviada = item.estadoTexto?.startsWith("ENVIAD", ignoreCase = true) == true
+            
+            if (modoFiltro == "PENDIENTES") {
+                if (esTransito) {
+                    !esEnviada || (esEnviada && item.esSecuestroDerivado)
+                } else {
+                    !esEnviada
+                }
+            } else { // REALIZADAS
+                if (esTransito) {
+                    esEnviada && !item.esSecuestroDerivado
+                } else {
+                    esEnviada
+                }
+            }
+        }
+
+        // Aplicar búsqueda por texto si existe
+        val query = binding.etBuscar.text.toString().lowercase().trim()
+        val final = if (query.isEmpty()) filtrada else {
+            filtrada.filter { 
+                it.nroActa?.lowercase()?.contains(query) == true || 
+                it.getNombreAMostrar().lowercase().contains(query) ||
+                it.calle?.lowercase()?.contains(query) == true ||
+                it.dominio?.lowercase()?.contains(query) == true
+            }
+        }
+
+        adapter.updateData(final)
+        binding.tvEmptyState.isVisible = final.isEmpty()
+    }
+
+    // Se eliminó la variable local ultimosRemotosDescargados para usar la del ViewModel
 
     private fun actualizarLista() {
         val prefs = requireContext().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE)
@@ -112,7 +269,15 @@ class HojaRutaFragment : Fragment() {
                     val borradores = response.body() ?: emptyList()
                     actaViewModel.procesarYGuardarBorradores(borradores)
 
-                    val items = borradores.map { borrador ->
+                    val esTransitoActual = actaViewModel.tipoFormulario == TipoFormulario.TRANSITO
+
+                    actaViewModel.ultimosRemotosDescargados = borradores.mapNotNull { borrador ->
+                        val idRep = borrador.idReparticion ?: 0
+                        val itemEsTransito = (idRep == 1 || (borrador.esSecuestroDerivado == true) || (idRep == 0 && borrador.tipoActa == 1))
+
+                        // 🚀 Solo agregar remotos que correspondan al módulo actual
+                        if (itemEsTransito != esTransitoActual) return@mapNotNull null
+
                         ItemHojaRuta(
                             id = borrador.idServer.toLong(),
                             nroActa = borrador.nroActa,
@@ -124,11 +289,12 @@ class HojaRutaFragment : Fragment() {
                             fecha = borrador.fecha,
                             estadoTexto = borrador.estado ?: "BORRADOR",
                             origen = TipoOrigenItem.REMOTO_BORRADOR,
+                            esSecuestroDerivado = borrador.esSecuestroDerivado ?: false,
                             borrador = borrador
                         )
                     }
-                    adapter.updateData(items)
-                    binding.tvEmptyState.isVisible = items.isEmpty()
+                    // 🚀 Al haber llamado a procesarYGuardarBorradores(), Room notificará automáticamente
+                    // al observador en observarActasDelDia(), refrescando la lista una sola vez.
                 } else {
                     Toast.makeText(context, "Error al obtener pendientes", Toast.LENGTH_SHORT).show()
                 }
@@ -175,7 +341,7 @@ class HojaRutaFragment : Fragment() {
                         actaViewModel.currentActaId = acta.idLocal
                         actaViewModel.esNuevaActa = false
 
-                        actaViewModel.tipoFormulario = if (actaCompleta.vehiculo != null || actaCompleta.medidasPreventivas?.esSecuestroDerivado == true) {
+                        actaViewModel.tipoFormulario = if (actaCompleta.acta.idReparticion == 1 || actaCompleta.medidasPreventivas?.esSecuestroDerivado == true || (actaCompleta.acta.idReparticion == null && actaCompleta.acta.tipoActa == 1)) {
                             TipoFormulario.TRANSITO
                         } else {
                             TipoFormulario.INSPECCION

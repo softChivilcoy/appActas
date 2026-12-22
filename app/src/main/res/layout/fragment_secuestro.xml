@@ -4,9 +4,9 @@
     android:id="@+id/rootSecuestro"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?android:attr/windowBackground"
     android:clickable="true"
-    android:focusable="true"
-    android:background="?android:attr/windowBackground">
+    android:focusable="true">
 
     <ScrollView
         android:id="@+id/scrollSecuestro"
@@ -15,7 +15,7 @@
         android:clipToPadding="false"
         android:fillViewport="true"
         android:padding="12dp"
-        app:layout_constraintBottom_toTopOf="@+id/bottomContainer"
+        app:layout_constraintBottom_toTopOf="@+id/bottomContainerSecuestro"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -26,22 +26,24 @@
             android:orientation="vertical"
             android:paddingBottom="24dp">
 
+            <!-- TÍTULO PRINCIPAL -->
             <TextView
                 android:id="@+id/tvTituloSecuestro"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                android:text="📋 ACTA DE SECUESTRO: INVENTARIO"
-                android:textColor="#2E7D32"
+                android:text="@string/titulo_secuestro"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
-            <!-- LEYENDA DE REFERENCIA MEJORADA -->
+            <!-- CARD: REFERENCIAS -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="?attr/colorSurfaceVariant"
+                app:cardCornerRadius="12dp"
                 app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
@@ -51,13 +53,13 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="8dp">
+                    android:padding="12dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Referencias: "
-                        android:textColor="#616161"
+                        android:text="@string/referencias"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp"
                         android:textStyle="italic" />
 
@@ -73,8 +75,8 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text=" (Bueno)"
-                        android:textColor="#616161"
+                        android:text="@string/ref_bueno"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
 
                     <TextView
@@ -89,8 +91,8 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text=" (Malo)"
-                        android:textColor="#616161"
+                        android:text="@string/ref_malo"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
 
                     <TextView
@@ -98,21 +100,21 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:text="S/D"
-                        android:textColor="#757575"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text=" (S.D.)"
-                        android:textColor="#616161"
+                        android:text="@string/ref_sd"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- BOTONES DE ACCIÓN RÁPIDA -->
+            <!-- ACCIONES RÁPIDAS -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -127,10 +129,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:text="TODOS BUENO"
+                    android:text="@string/btn_todos_bueno"
                     android:textColor="#2E7D32"
                     android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp" />
 
                 <Button
                     android:id="@+id/btnTodosMalo"
@@ -138,20 +141,21 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="TODOS MALO"
+                    android:text="@string/btn_todos_malo"
                     android:textColor="#D32F2F"
                     android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp" />
             </LinearLayout>
 
+            <!-- CARD: MOTOR -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardMotor"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="8dp"
-                app:cardElevation="2dp"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
@@ -165,9 +169,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
-                        android:text="⚙️ MOTOR / ACCESORIOS"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="16sp"
+                        android:text="@string/seccion_motor"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <LinearLayout
@@ -178,14 +182,14 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- CARD: EXTERIOR -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardExterior"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="8dp"
-                app:cardElevation="2dp"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
@@ -199,9 +203,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
-                        android:text="🚘 PARTE EXTERIOR"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="16sp"
+                        android:text="@string/seccion_exterior"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <LinearLayout
@@ -212,27 +216,28 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- SWITCH INSPECCIÓN -->
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/checkIncluirInterior"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginVertical="8dp"
                 android:padding="8dp"
-                android:text="¿SE INSPECCIONÓ EL INTERIOR?"
+                android:text="@string/switch_inspeccion_interior"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
+            <!-- CARD: INTERIOR -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardInterior"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="24dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="8dp"
-                app:cardElevation="2dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
@@ -246,9 +251,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
-                        android:text="💺 INTERIOR DEL VEHÍCULO"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="16sp"
+                        android:text="@string/seccion_interior"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <LinearLayout
@@ -259,23 +264,22 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Espacio final para que el scroll no tape nada con el teclado -->
             <Space
                 android:layout_width="match_parent"
                 android:layout_height="80dp" />
         </LinearLayout>
     </ScrollView>
 
-    <!-- BOTONES FIJOS ABAJO -->
+    <!-- BARRA DE NAVEGACIÓN ESTÁNDAR (WeightSum=3) -->
     <LinearLayout
-        android:id="@+id/bottomContainer"
+        android:id="@+id/bottomContainerSecuestro"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?android:attr/windowBackground"
         android:elevation="16dp"
         android:orientation="horizontal"
         android:padding="12dp"
-        android:weightSum="2"
+        android:weightSum="3"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
@@ -286,22 +290,22 @@
             android:layout_width="0dp"
             android:layout_height="64dp"
             android:layout_marginEnd="8dp"
-            android:layout_weight="0.8"
-            android:text="VOLVER"
-            android:textSize="13sp"
+            android:layout_weight="1"
+            android:text="@string/btn_volver"
+            android:textSize="14sp"
+            app:cornerRadius="12dp"
             app:icon="@drawable/ic_arrow_back_thin"
-            app:iconGravity="textStart"
-            app:cornerRadius="12dp" />
+            app:iconGravity="textStart" />
 
         <Button
             android:id="@+id/btnSiguienteSecuestro"
             android:layout_width="0dp"
             android:layout_height="64dp"
-            android:layout_weight="1.2"
+            android:layout_weight="2"
             android:backgroundTint="?attr/colorPrimary"
-            android:text="SIGUIENTE"
+            android:text="@string/btn_siguiente"
             android:textColor="?attr/colorOnPrimary"
-            android:textSize="14sp"
+            android:textSize="16sp"
             android:textStyle="bold"
             app:cornerRadius="12dp"
             app:icon="@drawable/ic_arrow_forward"

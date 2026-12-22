@@ -22,45 +22,51 @@
             android:focusable="true"
             android:focusableInTouchMode="true"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:padding="16dp">
 
+            <!-- Título de Pantalla -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
-                android:text="📸 EVIDENCIA FOTOGRÁFICA"
-                android:textColor="#2E7D32"
-                android:textSize="18sp"
+                android:layout_marginBottom="16dp"
+                android:text="@string/titulo_fotos"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="20sp"
                 android:textStyle="bold" />
 
+            <!-- Acciones de Cámara -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCamara"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
+                android:layout_height="64dp"
                 android:layout_marginBottom="12dp"
-                android:backgroundTint="#1976D2"
-                android:text="📷 SACAR FOTO"
+                android:backgroundTint="?attr/colorPrimary"
+                android:text="@string/btn_sacar_foto"
+                android:textColor="?attr/colorOnPrimary"
                 android:textSize="16sp"
                 android:textStyle="bold"
                 app:cornerRadius="12dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnGaleria"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="64dp"
                 android:layout_marginBottom="24dp"
-                android:text="🖼️ SELECCIONAR DE GALERÍA"
-                android:textSize="16sp"
+                android:text="@string/btn_galeria"
+                android:textColor="?attr/colorPrimary"
+                app:strokeColor="?attr/colorPrimary"
                 app:cornerRadius="12dp" />
 
+            <!-- Tarjeta de Galería/Preview -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="24dp"
                 app:cardCornerRadius="12dp"
-                app:cardElevation="2dp"
-                app:strokeWidth="0dp">
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -72,9 +78,10 @@
                         android:id="@+id/tvContadorFotos"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
-                        android:text="Fotos adjuntas (0):"
-                        android:textSize="16sp"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/label_fotos_adjuntas"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -83,8 +90,8 @@
                         android:layout_height="wrap_content"
                         android:gravity="center"
                         android:padding="32dp"
-                        android:text="No hay fotos adjuntas"
-                        android:textColor="#757575"
+                        android:text="@string/sin_fotos"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="14sp"
                         android:visibility="visible" />
 
@@ -98,55 +105,69 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:text="📝 OBSERVACIONES DEL OPERATIVO"
-                android:textColor="#2E7D32"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/inputObservaciones"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+            <!-- Tarjeta de Observaciones -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="24dp"
-                android:hint="Observaciones"
-                app:endIconContentDescription="Borrar texto"
-                app:endIconDrawable="@android:drawable/ic_menu_close_clear_cancel"
-                app:endIconMode="custom"
-                app:helperText="Detalle aquí lo sucedido o el descargo del infractor"
-                app:helperTextEnabled="true">
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/etObservaciones"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="top"
-                    android:imeOptions="actionDone"
-                    android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
-                    android:minLines="5"
-                    android:textSize="16sp" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/seccion_observaciones_operativo"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/inputObservaciones"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/hint_observaciones_detalle"
+                        app:helperText="@string/helper_observaciones"
+                        app:helperTextEnabled="true">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etObservaciones"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="top"
+                            android:imeOptions="actionDone"
+                            android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
+                            android:minLines="4"
+                            android:textSize="16sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="80dp" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <com.google.android.material.divider.MaterialDivider
-        android:id="@+id/divider"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:layout_constraintBottom_toTopOf="@id/bottomActionBar" />
-
+    <!-- Navegación Inferior Consistente -->
     <LinearLayout
         android:id="@+id/bottomActionBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?android:attr/windowBackground"
+        android:elevation="16dp"
         android:orientation="horizontal"
-        android:padding="16dp"
+        android:padding="12dp"
         android:weightSum="3"
         app:layout_constraintBottom_toBottomOf="parent">
 
@@ -157,7 +178,7 @@
             android:layout_height="64dp"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:text="VOLVER"
+            android:text="@string/btn_volver"
             android:textSize="14sp"
             app:cornerRadius="12dp"
             app:icon="@drawable/ic_arrow_back_thin"
@@ -169,7 +190,7 @@
             android:layout_height="64dp"
             android:layout_weight="2"
             android:backgroundTint="?attr/colorPrimary"
-            android:text="SIGUIENTE"
+            android:text="@string/btn_siguiente"
             android:textColor="?attr/colorOnPrimary"
             android:textSize="16sp"
             android:textStyle="bold"

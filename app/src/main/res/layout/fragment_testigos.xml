@@ -32,7 +32,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="👥 TESTIGOS DEL HECHO"
+                android:text="@string/titulo_testigos"
                 android:textColor="?attr/colorPrimary"
                 android:textStyle="bold"
                 android:textSize="20sp"
@@ -41,7 +41,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Ingrese los datos de los testigos (opcional):"
+                android:text="@string/desc_testigos"
                 android:textSize="15sp"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:layout_marginBottom="16dp"/>
@@ -51,36 +51,39 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="64dp"
-                android:text="➕ AGREGAR TESTIGO"
+                android:text="@string/btn_agregar_testigo"
                 android:textColor="?attr/colorPrimary"
                 app:strokeColor="?attr/colorPrimary"
                 android:layout_marginBottom="16dp"
+                app:cornerRadius="12dp"
                 android:textSize="16sp"/>
 
             <Button
                 android:id="@+id/btnEscanearDniTestigo"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="60dp"
-                android:text="📷 ESCANEAR QR DNI"
+                android:layout_height="64dp"
+                android:text="@string/btn_escanear_dni"
                 android:textColor="?attr/colorPrimary"
                 app:strokeColor="?attr/colorPrimary"
                 app:strokeWidth="1dp"
-                app:cornerRadius="8dp"
+                app:cornerRadius="12dp"
                 android:layout_marginBottom="16dp"
                 android:visibility="gone"
                 app:icon="@android:drawable/ic_menu_camera"
                 app:iconTint="?attr/colorPrimary"/>
 
+            <!-- TESTIGO 1 -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardTestigo1"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorSurface"
-                app:cardElevation="2dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp"
+                app:cardCornerRadius="12dp"
                 android:layout_marginBottom="16dp">
 
                 <LinearLayout
@@ -97,8 +100,8 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Testigo 1"
-                            android:textSize="16sp"
+                            android:text="@string/testigo_1"
+                            android:textSize="13sp"
                             android:textStyle="bold"
                             android:textColor="?attr/colorPrimary"
                             android:layout_centerVertical="true"/>
@@ -125,7 +128,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:hint="DNI"
+                            android:hint="@string/hint_dni"
                             android:layout_marginEnd="8dp"
                             app:errorEnabled="false">
 
@@ -145,7 +148,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1.8"
-                            android:hint="Nombre completo">
+                            android:hint="@string/hint_nombre_completo">
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etTestigo1Nombre"
                                 android:layout_width="match_parent"
@@ -173,7 +176,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="2"
-                            android:hint="Calle"
+                            android:hint="@string/hint_calle"
                             android:layout_marginEnd="8dp">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -196,7 +199,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:hint="Nro">
+                            android:hint="@string/hint_nro">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etTestigo1CalleNro"
@@ -217,6 +220,10 @@
                         android:layout_height="wrap_content"
                         style="@style/Widget.Material3.CardView.Outlined"
                         app:cardBackgroundColor="?attr/colorSurfaceVariant"
+                        app:cardElevation="0dp"
+                        app:strokeColor="?attr/colorOutlineVariant"
+                        app:strokeWidth="1dp"
+                        app:cardCornerRadius="12dp"
                         android:clickable="true"
                         android:focusable="true">
 
@@ -248,7 +255,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="CAMBIAR"
+                                android:text="@string/btn_cambiar"
                                 android:textSize="12sp"
                                 android:textStyle="bold"
                                 android:textColor="?attr/colorPrimary"/>
@@ -268,7 +275,7 @@
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="País"
+                            android:hint="@string/hint_pais"
                             android:layout_marginBottom="8dp">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -286,7 +293,7 @@
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Provincia"
+                            android:hint="@string/hint_provincia"
                             android:layout_marginBottom="8dp">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -304,7 +311,7 @@
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Partido"
+                            android:hint="@string/hint_partido"
                             android:layout_marginBottom="8dp">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -329,7 +336,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="2"
-                                android:hint="Localidad"
+                                android:hint="@string/hint_localidad"
                                 android:layout_marginEnd="8dp">
 
                                 <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -350,7 +357,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="C.P.">
+                                android:hint="@string/hint_cp">
 
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etTestigo1Cp"
@@ -376,9 +383,10 @@
                 android:layout_height="wrap_content"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorSurface"
-                app:cardElevation="2dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp"
+                app:cardCornerRadius="12dp"
                 android:layout_marginBottom="24dp">
 
                 <LinearLayout
@@ -395,8 +403,8 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Testigo 2"
-                            android:textSize="16sp"
+                            android:text="@string/testigo_2"
+                            android:textSize="13sp"
                             android:textStyle="bold"
                             android:textColor="?attr/colorPrimary"
                             android:layout_centerVertical="true"/>
@@ -422,7 +430,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:hint="DNI"
+                            android:hint="@string/hint_dni"
                             android:layout_marginEnd="8dp"
                             app:errorEnabled="false">
 
@@ -442,7 +450,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1.8"
-                            android:hint="Nombre completo">
+                            android:hint="@string/hint_nombre_completo">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etTestigo2Nombre"
@@ -472,7 +480,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="2"
-                            android:hint="Calle"
+                            android:hint="@string/hint_calle"
                             android:layout_marginEnd="8dp">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -495,7 +503,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:hint="Nro">
+                            android:hint="@string/hint_nro">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etTestigo2CalleNro"
@@ -516,6 +524,10 @@
                         android:layout_height="wrap_content"
                         style="@style/Widget.Material3.CardView.Outlined"
                         app:cardBackgroundColor="?attr/colorSurfaceVariant"
+                        app:cardElevation="0dp"
+                        app:strokeColor="?attr/colorOutlineVariant"
+                        app:strokeWidth="1dp"
+                        app:cardCornerRadius="12dp"
                         android:clickable="true"
                         android:focusable="true">
 
@@ -547,7 +559,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="CAMBIAR"
+                                android:text="@string/btn_cambiar"
                                 android:textSize="12sp"
                                 android:textStyle="bold"
                                 android:textColor="?attr/colorPrimary"/>
@@ -567,7 +579,7 @@
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="País"
+                            android:hint="@string/hint_pais"
                             android:layout_marginBottom="8dp">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -585,7 +597,7 @@
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Provincia"
+                            android:hint="@string/hint_provincia"
                             android:layout_marginBottom="8dp">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -603,7 +615,7 @@
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Partido"
+                            android:hint="@string/hint_partido"
                             android:layout_marginBottom="8dp">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -628,7 +640,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="2"
-                                android:hint="Localidad"
+                                android:hint="@string/hint_localidad"
                                 android:layout_marginEnd="8dp">
 
                                 <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -649,7 +661,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:hint="C.P.">
+                                android:hint="@string/hint_cp">
 
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etTestigo2Cp"
@@ -695,7 +707,7 @@
             android:layout_height="64dp"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:text="VOLVER"
+            android:text="@string/btn_volver"
             android:textSize="14sp"
             app:icon="@drawable/ic_arrow_back_thin"
             app:iconGravity="textStart"
@@ -707,7 +719,7 @@
             android:layout_height="64dp"
             android:layout_weight="2"
             android:backgroundTint="?attr/colorPrimary"
-            android:text="SIGUIENTE"
+            android:text="@string/btn_siguiente"
             android:textColor="?attr/colorOnPrimary"
             android:textSize="16sp"
             android:textStyle="bold"

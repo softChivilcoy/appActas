@@ -10,33 +10,44 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="28dp">
+        android:padding="24dp">
 
         <TextView
             android:id="@+id/tvBienvenida"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Bienvenido, [Nombre]"
+            android:layout_marginBottom="8dp"
+            android:text="@string/bienvenida_usuario"
             android:textColor="?attr/colorPrimary"
             android:textSize="26sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Seleccione la repartición para iniciar la jornada:"
+            android:layout_marginBottom="32dp"
+            android:text="@string/instruccion_reparticion"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="16sp"
-            android:layout_marginBottom="32dp" />
+            android:textSize="16sp" />
 
-        <!-- Contenedor dinámico de botones -->
-        <LinearLayout
-            android:id="@+id/containerReparticiones"
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:animateLayoutChanges="true" />
+            app:cardBackgroundColor="?attr/colorSurface"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
+
+            <!-- Contenedor dinámico de botones -->
+            <LinearLayout
+                android:id="@+id/containerReparticiones"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:animateLayoutChanges="true"
+                android:orientation="vertical"
+                android:padding="12dp" />
+        </com.google.android.material.card.MaterialCardView>
 
     </LinearLayout>
 </ScrollView>

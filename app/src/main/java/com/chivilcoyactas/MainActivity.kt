@@ -89,6 +89,7 @@ class MainActivity : AppCompatActivity() {
 
         // 👇 AGREGÁ ESTE BLOQUE ACÁ AL FINAL DEL ONCREATE 👇
         configurarSincronizacionCatalogos()
+        configurarSincronizacionGeo()
 
         // 🚀 BARRIDO DE SEGURIDAD INICIAL
         // Al arrancar la app, verificamos si quedaron actas pendientes en Room del día anterior
@@ -98,6 +99,25 @@ class MainActivity : AppCompatActivity() {
         // 🚀 PRECARGA DE CATÁLOGOS PESADOS (Calles, Países, Provincias)
         // Se ejecuta una sola vez al iniciar la app para que los fragmentos carguen instantáneamente.
         actaViewModel.precargarListasPesadas(this)
+    }
+
+    private fun configurarSincronizacionGeo() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        // Cada 12 horas para mantener las calles frescas
+        val geoWorkRequest = PeriodicWorkRequestBuilder<GeoSyncWorker>(
+            12, TimeUnit.HOURS
+        )
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "ActualizacionGeoCalles",
+            ExistingPeriodicWorkPolicy.KEEP,
+            geoWorkRequest
+        )
     }
 
     private fun configurarSincronizacionCatalogos() {

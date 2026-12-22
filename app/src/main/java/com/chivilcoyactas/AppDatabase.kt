@@ -46,8 +46,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PaisEntity::class,
         DepositoEntity::class,
         InspectorEntity::class,
+        CalleEntity::class,
     ],
-    version = 33,
+    version = 34,
     exportSchema = false // Recomendado para proyectos simples
 )
 
@@ -60,6 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun puntoSecuenciaDao(): PuntoSecuenciaDao
 
     abstract fun ejidoUrbanoDao(): EjidoUrbanoDao
+    abstract fun calleDao(): CalleDao
 
     companion object {
         val MIGRATION_30_31 = object : Migration(30, 31) {

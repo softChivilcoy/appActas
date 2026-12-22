@@ -96,6 +96,9 @@ interface ActaDao {
 
     // --- ELIMINACIÓN ---
 
+    @Query("SELECT * FROM actas WHERE idServer = :idServer LIMIT 1")
+    suspend fun obtenerActaPorIdServer(idServer: Long): ActaEntity?
+
     @Query("DELETE FROM acta_infractor WHERE actaId = :actaId")
     suspend fun eliminarInfractoresPorActa(actaId: Long)
 
@@ -133,6 +136,19 @@ interface ActaDao {
     suspend fun eliminarMediaPorActaId(actaId: Long)
 
     @Transaction
+    suspend fun marcarComoEnviadaYLimpiarMedia(idLocal: Long, idServer: Long, hash: String) {
+        val acta = obtenerActaCompleta(idLocal)
+        if (acta != null) {
+            // Borramos solo las FOTOS físicas para liberar espacio (manteniendo las firmas si se desea, o borrando todo)
+            acta.media.forEach { media ->
+                com.chivilcoyactas.utils.GestionArchivosHelper.borrarArchivoFisico(media.rutaArchivo)
+            }
+            // Actualizamos el estado en la DB
+            actualizarEstadoEnvio(idLocal, "ENVIADO", idServer, hash)
+        }
+    }
+
+    @Transaction
     suspend fun eliminarActaLocalCompletaConArchivos(idLocal: Long) {
         val acta = obtenerActaCompleta(idLocal)
         if (acta != null) {
@@ -162,6 +178,26 @@ interface ActaDao {
 
     @Query("UPDATE actas SET firmaInspectorPath = :rutaLocal WHERE idLocal = :idLocal")
     suspend fun actualizarRutaFirmaInspector(idLocal: Long, rutaLocal: String)
+
+    @Query("""
+    SELECT a.idLocal, a.idServer, a.nroActa, a.hora, a.estadoEnvio, a.tipoActa,
+           MAX(i.nombreCompleto) AS nombreInfractor,
+           a.nombreCalle, a.alturaCalle,
+           a.idReparticion,
+           MAX(CASE WHEN m.esSecuestroDerivado = 1 THEN 1 ELSE 0 END) AS esSecuestroDerivado,
+           MAX(CASE WHEN m.retencionVehiculo = 1 THEN 1 ELSE 0 END) AS tieneSecuestro, -- NUEVO
+           MAX(v.dominio) AS dominio
+    FROM actas a
+    LEFT JOIN acta_infractor i ON a.idLocal = i.actaId
+    LEFT JOIN acta_medidas_preventivas m ON a.idLocal = m.actaId
+    LEFT JOIN acta_vehiculo v ON a.idLocal = v.actaId
+    WHERE (a.fecha = :fechaDma OR a.fecha LIKE :fechaAmd || '%') -- Actas de hoy
+       OR (a.estadoEnvio != 'ENVIADO')                          -- Borradores/Pendientes de días previos
+       OR (m.esSecuestroDerivado = 1 AND a.estadoEnvio = 'ENVIADO') -- Secuestros pendientes de derivación
+    GROUP BY a.idLocal
+    ORDER BY a.hora DESC
+""")
+    fun obtenerResumenActasDelDia(fechaDma: String, fechaAmd: String): androidx.lifecycle.LiveData<List<ResumenActaDiaria>>
 
     // 🚀 Transacción para guardar/actualizar la sección de inspección completa
     @Transaction

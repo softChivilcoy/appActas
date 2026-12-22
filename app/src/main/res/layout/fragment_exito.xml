@@ -3,90 +3,92 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:gravity="center_horizontal"
     android:background="?android:attr/windowBackground"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
     android:padding="24dp">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="✅"
-        android:textSize="80sp"
         android:layout_marginTop="40dp"
-        android:layout_marginBottom="16dp"/>
+        android:layout_marginBottom="16dp"
+        android:text="@string/emoji_exito"
+        android:textSize="80sp" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="¡Acta Guardada!"
-        android:textColor="#33BB66"
+        android:layout_marginBottom="8dp"
+        android:text="@string/titulo_exito"
+        android:textColor="?attr/colorPrimary"
         android:textSize="24sp"
-        android:textStyle="bold"
-        android:layout_marginBottom="8dp"/>
+        android:textStyle="bold" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="El acta ha sido registrada correctamente en el sistema."
+        android:layout_marginBottom="32dp"
+        android:text="@string/desc_exito"
         android:textAlignment="center"
-        android:textColor="#666666"
-        android:layout_marginBottom="32dp"/>
+        android:textColor="?attr/colorOnSurfaceVariant" />
 
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:cardBackgroundColor="#F0FDF4"
-        app:strokeColor="#BBF7D0"
-        app:strokeWidth="1dp"
+        android:layout_marginBottom="40dp"
+        app:cardBackgroundColor="?attr/colorSurface"
         app:cardCornerRadius="12dp"
-        android:layout_marginBottom="40dp">
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
             android:gravity="center"
+            android:orientation="vertical"
             android:padding="20dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Número de Acta:"
-                android:textColor="#166534"
+                android:text="@string/label_nro_acta"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="14sp"
-                android:textStyle="bold"/>
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvNroActaFinal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
                 android:text="0001-00004582"
-                android:textColor="#15803D"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="28sp"
-                android:textStyle="bold"
-                android:fontFamily="monospace"/>
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvIdSistema"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
                 android:text="ID Sistema: #1293"
-                android:textColor="#16A34A"
-                android:textSize="12sp"
-                android:layout_marginTop="4dp"/>
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tvTokenValidacion"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:text="TOKEN: AB12CD34"
-                android:textColor="#16A34A"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="14sp"
-                android:textStyle="bold"
-                android:layout_marginTop="8dp"/>
+                android:textStyle="bold" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -97,8 +99,10 @@
         <Button
             android:id="@+id/btnNuevaActa"
             android:layout_width="0dp"
-            android:layout_height="60dp"
+            android:layout_height="64dp"
             android:layout_weight="1"
+            android:textSize="14sp"
+            app:cornerRadius="12dp"
             android:text="📝 NUEVA ACTA"
             android:backgroundTint="#33BB66"
             android:textColor="@android:color/white"
@@ -108,8 +112,10 @@
             android:id="@+id/btnImprimir"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="0dp"
-            android:layout_height="60dp"
+            android:layout_height="64dp"
             android:layout_weight="1"
+            android:textSize="14sp"
+            app:cornerRadius="12dp"
             android:text="🖨️ IMPRIMIR"/>
     </LinearLayout>
 

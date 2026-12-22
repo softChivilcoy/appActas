@@ -22,42 +22,58 @@
         android:padding="16dp">
 
         <!-- Fila Superior: Nro Acta e ID/Estado -->
-        <RelativeLayout
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/tvNroActaItem"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:text="E-0001-00000001"
                 android:textColor="#33BB66"
                 android:textSize="15sp"
-                android:textStyle="bold"
-                android:layout_alignParentStart="true"
-                android:layout_centerVertical="true"/>
+                android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/tvFechaHoja"
+            <LinearLayout
+                android:id="@+id/llEstadoContenedor"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="04/05/2026 10:30"
-                android:textColor="#9E9E9E"
-                android:textSize="12sp"
-                android:layout_toStartOf="@id/ivEstadoSincro"
-                android:layout_marginEnd="8dp"
-                android:layout_centerVertical="true"/>
+                android:background="@drawable/bg_badge_status"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp">
 
-            <ImageView
-                android:id="@+id/ivEstadoSincro"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_alignParentEnd="true"
-                android:layout_centerVertical="true"
-                android:src="@android:drawable/stat_sys_upload_done"
-                app:tint="#9E9E9E"
-                android:contentDescription="Estado" />
-        </RelativeLayout>
+                <ImageView
+                    android:id="@+id/ivEstadoSincro"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:src="@android:drawable/stat_sys_upload_done"
+                    app:tint="#9E9E9E" />
+
+                <TextView
+                    android:id="@+id/tvEstadoTexto"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="ENVIADO"
+                    android:textColor="#9E9E9E"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvFechaHoja"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="04/05/2026 10:30"
+            android:textColor="#9E9E9E"
+            android:textSize="11sp" />
 
         <View
             android:layout_width="match_parent"

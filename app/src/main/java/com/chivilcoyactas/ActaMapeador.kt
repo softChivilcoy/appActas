@@ -49,9 +49,11 @@ object ActaMapeador {
             esOperativo = acta.esOperativo,
 
             ejidoUrbano = acta.ejidoUrbano,
-            idProvincia = acta.idProvincia,
-            idPartido = acta.idPartido,
+            idProvincia = acta.idProvincia ?: 1,
+            idPartido = acta.idPartido ?: 1,
+            partidoId = acta.idPartido ?: 1, // 🚀 Mapeado duplicado para asegurar recepción en backend
             idLocalidad = acta.idLocalidad,
+            idCalle = acta.idCalle, // 🚀 NUEVO: ID de Catálogo
             nombreCalle = acta.nombreCalle,
             alturaCalle = acta.alturaCalle,
             detallePiso = acta.detallePiso,
@@ -78,6 +80,8 @@ object ActaMapeador {
                 provincia = it.idProvincia?.toString() ?: it.provincia,
                 partido = it.idPartido?.toString() ?: it.partido, // 🚀 AGREGADO
                 localidad = it.idLocalidad?.toString() ?: it.localidad,
+                partidoSnap = it.partido, // 🚀 Mapeado
+                idPartido = it.idPartido ?: (if (it.partido?.uppercase() == "CHIVILCOY") 1 else null), // 🚀 Fallback de seguridad
                 cp = it.cp,
                 calle = it.idCalle?.toString() ?: it.calle,
                 altura = it.altura,
@@ -104,6 +108,8 @@ object ActaMapeador {
                 nombreOriginal = it.nombreOriginal,
                 paisOriginal = it.idPaisOriginal?.toString() ?: it.paisOriginal ?: "ARGENTINA", // 🚀 AGREGADO
                 domicilioOriginal = it.idCalleOriginal?.toString() ?: it.domicilioOriginal,
+                snapPartido = it.partidoOriginal, // 🚀 Mapeado
+                idPartidoOriginal = it.idPartidoOriginal ?: (if (it.partidoOriginal?.uppercase() == "CHIVILCOY") 1 else null),
                 provinciaOriginal = it.idProvinciaOriginal?.toString() ?: it.provinciaOriginal, // 🚀 AGREGADO
                 partidoOriginal = it.idPartidoOriginal?.toString() ?: it.partidoOriginal ?: "CHIVILCOY", // 🚀 AGREGADO
                 localidadOriginal = it.idLocalidadOriginal?.toString() ?: it.localidadOriginal,

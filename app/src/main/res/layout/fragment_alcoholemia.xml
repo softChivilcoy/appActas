@@ -5,9 +5,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/windowBackground"
+    android:clickable="true"
     android:focusable="true"
-    android:focusableInTouchMode="true"
-    android:clickable="true">
+    android:focusableInTouchMode="true">
 
     <ScrollView
         android:id="@+id/scrollAlcoholemia"
@@ -27,73 +27,87 @@
             android:orientation="vertical"
             android:paddingBottom="24dp">
 
+            <!-- TÍTULO PRINCIPAL -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="⚖️ MEDIDAS PREVENTIVAS"
-                android:textColor="#2E7D32"
-                android:textStyle="bold"
+                android:layout_marginBottom="16dp"
+                android:text="@string/titulo_alcoholemia"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="20sp"
-                android:layout_marginBottom="16dp"/>
+                android:textStyle="bold" />
 
-            <!-- 1. CHECK DE ALCOHOLEMIA -->
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/checkHacerTest"
+            <!-- CARD: ACTIVACIÓN TEST -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Realizar Test de Alcoholemia"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="#424242"/>
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
-            <!-- 2. CARD DE TEST DE ALCOHOLEMIA -->
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/checkHacerTest"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="12dp"
+                    android:text="@string/check_realizar_test"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- CARD: DATOS DEL TEST -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardTest"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurfaceVariant"
-                app:cardElevation="2dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="16dp">
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="12dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="DATOS DEL ALCOHOLÍMETRO"
-                        android:textColor="#B71C1C"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="16dp"/>
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/seccion_alcoholimetro"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:baselineAligned="false"
                         android:orientation="horizontal"
-                        android:weightSum="2"
-                        android:layout_marginBottom="12dp">
+                        android:weightSum="2">
 
                         <com.google.android.material.textfield.TextInputLayout
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
                             android:layout_weight="1"
-                            android:hint="Marca"
-                            android:layout_marginEnd="8dp">
+                            android:hint="@string/hint_marca_alco">
+
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
                                 android:id="@+id/spinnerAlcoMarca"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:inputType="none"
-                                android:textSize="16sp"/>
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="16sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
@@ -101,15 +115,17 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:hint="Modelo">
+                            android:hint="@string/hint_modelo_alco">
+
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etAlcoModelo"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:focusable="false"
                                 android:clickable="false"
-                                android:textSize="16sp"
-                                android:singleLine="true"/>
+                                android:focusable="false"
+                                android:singleLine="true"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="16sp" />
                         </com.google.android.material.textfield.TextInputLayout>
                     </LinearLayout>
 
@@ -117,108 +133,112 @@
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="N° de Serie"
-                        android:layout_marginBottom="12dp">
+                        android:layout_marginBottom="12dp"
+                        android:hint="@string/hint_serie_alco">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etAlcoSerie"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:focusable="false"
                             android:clickable="false"
-                            android:textSize="16sp"
-                            android:singleLine="true"/>
+                            android:focusable="false"
+                            android:singleLine="true"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Cód. de Aprobación"
-                        android:layout_marginBottom="16dp">
+                        android:layout_marginBottom="16dp"
+                        android:hint="@string/hint_aprobacion_alco">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etAlcoAprobacion"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:focusable="false"
                             android:clickable="false"
-                            android:textSize="16sp"
-                            android:singleLine="true"/>
+                            android:focusable="false"
+                            android:singleLine="true"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="#FFCDD2"
-                        android:layout_marginBottom="16dp"/>
+                        android:layout_marginBottom="16dp"
+                        android:background="?attr/colorOutlineVariant" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Resultado (grs/l)">
+                        android:hint="@string/hint_resultado_alco">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etResultado"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="numberDecimal"
+                            android:textColor="?attr/colorError"
                             android:textSize="24sp"
-                            android:textStyle="bold"
-                            android:textColor="#B71C1C"/>
+                            android:textStyle="bold" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.checkbox.MaterialCheckBox
                         android:id="@+id/checkSeNegoControl"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="¿Se Negó al Control?"
                         android:layout_marginTop="12dp"
-                        android:textSize="16sp"
-                        android:textColor="#424242"/>
+                        android:text="@string/check_nego_control"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="16sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 3. CONTENEDOR DINÁMICO -->
+            <!-- CONTENEDOR DINÁMICO (Retenciones) -->
             <LinearLayout
                 android:id="@+id/containerBienesPreventivos"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:layout_marginTop="8dp" />
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
 
-            <!-- NUEVOS CAMPOS DEPÓSITO Y PERITO -->
+            <!-- CARD: DETALLE DE RETENCIÓN -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardDetalleRetencion"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardElevation="2dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="16dp">
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="12dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="DETALLE DE RETENCIÓN VEHICULAR"
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/seccion_retencion"
                         android:textColor="?attr/colorPrimary"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="16dp"/>
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="12dp"
-                        android:hint="Depósito Destino"
+                        android:hint="@string/hint_deposito"
                         app:endIconMode="clear_text">
 
                         <AutoCompleteTextView
@@ -227,10 +247,9 @@
                             android:layout_height="wrap_content"
                             android:completionThreshold="1"
                             android:dropDownHeight="wrap_content"
-                            android:hint="Depósito Destino"
                             android:inputType="textCapWords|textNoSuggestions|textVisiblePassword"
-                            android:padding="16dp"
                             android:selectAllOnFocus="true"
+                            android:textColor="?attr/colorOnSurface"
                             android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -238,7 +257,8 @@
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Perito / Personal Verificador Técnico"
+                        android:layout_marginBottom="12dp"
+                        android:hint="@string/hint_perito"
                         app:endIconMode="clear_text">
 
                         <AutoCompleteTextView
@@ -249,34 +269,36 @@
                             android:dropDownHeight="wrap_content"
                             android:imeOptions="actionNext"
                             android:inputType="textCapWords|textNoSuggestions|textVisiblePassword"
-                            android:padding="16dp"
                             android:selectAllOnFocus="true"
                             android:singleLine="true"
+                            android:textColor="?attr/colorOnSurface"
                             android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:baselineAligned="false"
                         android:orientation="horizontal"
-                        android:weightSum="2"
-                        android:layout_marginTop="12dp">
+                        android:weightSum="2">
 
                         <com.google.android.material.textfield.TextInputLayout
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
                             android:layout_weight="0.7"
-                            android:hint="Legajo"
-                            android:layout_marginEnd="8dp">
+                            android:hint="@string/hint_legajo">
+
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etPeritoLegajo"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:enabled="false"
                                 android:inputType="text"
-                                android:textSize="16sp"
-                                android:singleLine="true"/>
+                                android:singleLine="true"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="16sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
@@ -284,15 +306,17 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1.3"
-                            android:hint="Apellido y Nombre">
+                            android:hint="@string/hint_nombre_apellido">
+
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etPeritoNombreCompleto"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:enabled="false"
                                 android:inputType="textCapWords"
-                                android:textSize="16sp"
-                                android:singleLine="true"/>
+                                android:singleLine="true"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="16sp" />
                         </com.google.android.material.textfield.TextInputLayout>
                     </LinearLayout>
 
@@ -301,7 +325,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:hint="Observaciones del Ítem / Pericia General"
+                        android:hint="@string/hint_observaciones_pericia"
                         app:endIconMode="clear_text">
 
                         <com.google.android.material.textfield.TextInputEditText
@@ -311,6 +335,7 @@
                             android:gravity="top"
                             android:inputType="textMultiLine|textCapSentences"
                             android:minLines="3"
+                            android:textColor="?attr/colorOnSurface"
                             android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
                 </LinearLayout>
@@ -322,7 +347,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- BOTONES FIJOS ABAJO -->
+    <!-- NAVEGACIÓN INFERIOR -->
     <LinearLayout
         android:id="@+id/bottomContainer"
         android:layout_width="match_parent"
@@ -343,11 +368,11 @@
             android:layout_height="64dp"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:text="VOLVER"
+            android:text="@string/btn_volver"
             android:textSize="14sp"
+            app:cornerRadius="12dp"
             app:icon="@drawable/ic_arrow_back_thin"
-            app:iconGravity="textStart"
-            app:cornerRadius="12dp" />
+            app:iconGravity="textStart" />
 
         <Button
             android:id="@+id/btnSiguienteAlco"
@@ -355,7 +380,7 @@
             android:layout_height="64dp"
             android:layout_weight="2"
             android:backgroundTint="?attr/colorPrimary"
-            android:text="SIGUIENTE"
+            android:text="@string/btn_siguiente"
             android:textColor="?attr/colorOnPrimary"
             android:textSize="16sp"
             android:textStyle="bold"

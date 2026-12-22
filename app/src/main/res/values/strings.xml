@@ -46,6 +46,193 @@
     <!-- TODO: Remove or change this placeholder text -->
     <string name="hello_blank_fragment">Hello blank fragment</string>
 
+    <!-- Ubicación Fragment -->
+    <string name="titulo_paso_1">📍 PASO 1: UBICACIÓN DEL ACTA</string>
+    <string name="seccion_procedimiento">TIPO DE PROCEDIMIENTO</string>
+    <string name="seccion_ubicacion_relativa">UBICACIÓN RELATIVA</string>
+    <string name="seccion_domicilio">DOMICILIO LUGAR DEL HECHO</string>
+    <string name="seccion_detalles">DETALLES ADICIONALES</string>
+    <string name="seccion_mapa">MAPA Y GEOLOCALIZACIÓN</string>
+    <string name="es_operativo">¿ES UN OPERATIVO?</string>
+    <string name="pregunta_detalles">¿Agregar piso, depto o referencia?</string>
+    <string name="hint_calle_altura">Calle y Altura (Buscador)</string>
+    <string name="btn_siguiente">SIGUIENTE</string>
+    <string name="btn_volver">VOLVER</string>
+    <string name="cargando_ubicacion">Obteniendo dirección exacta...</string>
+
+    <!-- Faltas Fragment -->
+    <string name="titulo_faltas">⚖️ FALTAS E INFRACCIONES</string>
+    <string name="seccion_seleccion_faltas">SELECCIÓN DE FALTAS</string>
+    <string name="hint_seleccionar_falta">SELECCIONAR FALTA</string>
+    <string name="faltas_seleccionadas">FALTAS SELECCIONADAS:</string>
+    <string name="sin_faltas">No hay faltas seleccionadas</string>
+    <string name="seccion_observaciones">OBSERVACIONES / DETALLES</string>
+    <string name="hint_observaciones">Descripción de la falta / observaciones</string>
+
+    <!-- Vehiculo Fragment -->
+    <string name="titulo_vehiculo">🚗 DATOS DEL VEHÍCULO</string>
+    <string name="seccion_tipo_vehiculo">TIPO DE VEHÍCULO</string>
+    <string name="seccion_formato_patente">FORMATO DE PATENTE</string>
+    <string name="hint_dominio">DOMINIO / PATENTE</string>
+    <string name="hint_marca">Marca</string>
+    <string name="hint_modelo">Modelo</string>
+    <string name="error_patente">⚠️ Seleccione el formato de la patente</string>
+    <string name="check_propietario">EL INFRACTOR ES EL PROPIETARIO</string>
+    <string name="seccion_datos_propietario">DATOS DEL DUEÑO DEL VEHÍCULO</string>
+    <string name="hint_nombre_propietario">Nombre y Apellido del Dueño</string>
+    <string name="hint_dni_propietario">DNI del Dueño</string>
+
+    <!-- Secuestro Fragment -->
+    <string name="titulo_secuestro">📋 ACTA DE SECUESTRO: INVENTARIO</string>
+    <string name="referencias">Referencias: </string>
+    <string name="ref_bueno">Bueno</string>
+    <string name="ref_malo">Malo</string>
+    <string name="ref_sd">S.D.</string>
+    <string name="btn_todos_bueno">TODOS BUENO</string>
+    <string name="btn_todos_malo">TODOS MALO</string>
+    <string name="seccion_motor">⚙️ MOTOR / ACCESORIOS</string>
+    <string name="seccion_exterior">🚘 PARTE EXTERIOR</string>
+    <string name="seccion_interior">💺 INTERIOR DEL VEHÍCULO</string>
+    <string name="switch_inspeccion_interior">¿SE INSPECCIONÓ EL INTERIOR?</string>
+
+    <!-- Alcoholemia Fragment -->
+    <string name="titulo_alcoholemia">⚖️ MEDIDAS PREVENTIVAS</string>
+    <string name="check_realizar_test">Realizar Test de Alcoholemia</string>
+    <string name="seccion_alcoholimetro">DATOS DEL ALCOHOLÍMETRO</string>
+    <string name="hint_marca_alco">Marca</string>
+    <string name="hint_modelo_alco">Modelo</string>
+    <string name="hint_serie_alco">N° de Serie</string>
+    <string name="hint_aprobacion_alco">Cód. de Aprobación</string>
+    <string name="hint_resultado_alco">Resultado (grs/l)</string>
+    <string name="check_nego_control">¿Se Negó al Control?</string>
+    <string name="seccion_retencion">DETALLE DE RETENCIÓN VEHICULAR</string>
+    <string name="hint_deposito">Depósito Destino</string>
+    <string name="hint_perito">Perito / Personal Verificador Técnico</string>
+    <string name="hint_legajo">Legajo</string>
+    <string name="hint_nombre_apellido">Apellido y Nombre</string>
+    <string name="hint_observaciones_pericia">Observaciones del Ítem / Pericia General</string>
+
+    <!-- Procedimiento Fragment -->
+    <string name="titulo_procedimiento">📝 PROCEDIMIENTO</string>
+    <string name="hint_accion_realizar">Acción a Realizar</string>
+    <string name="label_inspecciona_a">Se inspecciona a:</string>
+    <string name="seccion_comercio">🏢 DATOS DEL COMERCIO</string>
+    <string name="hint_nombre_fantasia">Nombre de Fantasía</string>
+    <string name="hint_hab_municipal">Hab. Municipal Nº</string>
+    <string name="hint_rubro_habilitado">Rubro Habilitado</string>
+    <string name="seccion_catastro">📍 DATOS CATASTRALES</string>
+    <string name="hint_partida_municipal">Partida Municipal</string>
+    <string name="hint_circunscripcion">Circ.</string>
+    <string name="hint_seccion">Secc.</string>
+    <string name="hint_chacra_nro">Ch. Nro</string>
+    <string name="hint_letra">Let.</string>
+    <string name="hint_quinta_nro">Qu. Nro</string>
+    <string name="hint_fraccion_nro">Fr. Nro</string>
+    <string name="hint_manzana_nro">Mz. Nro</string>
+    <string name="hint_parcela_nro">Pa. Nro</string>
+    <string name="hint_subparcela_nro">Sub. Nro</string>
+    <string name="hint_uf">U.F.</string>
+    <string name="hint_ref_acta">Referencia Nº Acta (Opcional)</string>
+    <string name="seccion_inspeccion">🔍 TIPO DE INSPECCIÓN</string>
+
+    <!-- Testigos Fragment -->
+    <string name="titulo_testigos">👥 TESTIGOS DEL HECHO</string>
+    <string name="desc_testigos">Ingrese los datos de los testigos (opcional):</string>
+    <string name="btn_agregar_testigo">➕ AGREGAR TESTIGO</string>
+    <string name="btn_escanear_dni">📷 ESCANEAR QR DNI</string>
+    <string name="testigo_numero">Testigo %1$d</string>
+    <string name="testigo_1">Testigo 1</string>
+    <string name="testigo_2">Testigo 2</string>
+    <string name="hint_dni">DNI</string>
+    <string name="hint_nombre_completo">Nombre completo</string>
+    <string name="hint_calle">Calle</string>
+    <string name="hint_nro">Nro</string>
+    <string name="hint_cp">C.P.</string>
+    <string name="btn_cambiar">CAMBIAR</string>
+    <string name="hint_pais">País</string>
+    <string name="hint_provincia">Provincia</string>
+    <string name="hint_partido">Partido</string>
+    <string name="hint_localidad">Localidad</string>
+
+    <!-- Fotos Fragment -->
+    <string name="titulo_fotos">📸 EVIDENCIA FOTOGRÁFICA</string>
+    <string name="btn_sacar_foto">📷 SACAR FOTO</string>
+    <string name="btn_galeria">🖼️ SELECCIONAR DE GALERÍA</string>
+    <string name="label_fotos_adjuntas">Fotos adjuntas (%1$d):</string>
+    <string name="sin_fotos">No hay fotos adjuntas</string>
+    <string name="seccion_observaciones_operativo">📝 OBSERVACIONES DEL OPERATIVO</string>
+    <string name="helper_observaciones">Detalle aquí lo sucedido o el descargo del infractor</string>
+    <string name="hint_observaciones_detalle">Observaciones</string>
+
+    <!-- Infractor Fragment -->
+    <string name="titulo_infractor">👤 DATOS DEL INFRACTOR</string>
+    <string name="seccion_respuesta_infractor">RESPUESTA DEL INFRACTOR</string>
+    <string name="chip_aporta">Aporta</string>
+    <string name="chip_se_niega">Se Niega</string>
+    <string name="chip_no_esta">No Está</string>
+    <string name="seccion_vinculo">VÍNCULO CON EL LUGAR/OBJETO</string>
+    <string name="hint_motivo_infractor">Descripción / Motivo</string>
+
+    <!-- Firma Fragment -->
+    <string name="titulo_firma">✍️ CIERRE DE ACTA</string>
+    <string name="desc_firma">Revise los datos antes de pasar al modo firma.</string>
+    <string name="label_quien_firma">Seleccione quién va a firmar:</string>
+    <string name="check_se_nego_alcohol">¿Se Negó al Control de Alcoholemia?</string>
+    <string name="check_se_niega_firmar">El infractor se niega a firmar</string>
+    <string name="btn_finalizar_acta">FINALIZAR ACTA</string>
+    <string name="titulo_resumen">📝 RESUMEN DE INFRACCIÓN</string>
+    <string name="aviso_legal_firma">Al firmar, usted se da por notificado de la presente infracción. La firma no implica aceptación de la culpa, sino recepción de la notificación.</string>
+    <string name="btn_borrar_firma">BORRAR FIRMA</string>
+    <string name="btn_confirmar_firma">CONFIRMAR FIRMA</string>
+
+    <!-- Exito Fragment -->
+    <string name="titulo_exito">¡Acta Guardada!</string>
+    <string name="desc_exito">El acta ha sido registrada correctamente en el sistema.</string>
+    <string name="label_nro_acta">Número de Acta:</string>
+    <string name="label_id_sistema">ID Sistema: #%1$s</string>
+    <string name="label_token">TOKEN: %1$s</string>
+    <string name="btn_nueva_acta">NUEVA ACTA</string>
+    <string name="btn_imprimir">IMPRIMIR</string>
+    <string name="emoji_exito">✅</string>
+
+    <!-- Seleccion Reparticion Fragment -->
+    <string name="bienvenida_usuario">Bienvenido, %1$s</string>
+    <string name="instruccion_reparticion">Seleccione la repartición para iniciar la jornada:</string>
+
+    <!-- Configuracion Fragment -->
+    <string name="titulo_configuracion">Configuración de Turno</string>
+    <string name="desc_configuracion">Ingrese los datos del equipo asignado</string>
+    <string name="pregunta_alcoholemia">¿Se realizarán tests de alcoholemia?</string>
+    <string name="si">Sí</string>
+    <string name="no">No</string>
+    <string name="hint_marca_alcoholimetro">Marca del Alcoholímetro</string>
+    <string name="btn_confirmar_empezar">CONFIRMAR Y EMPEZAR</string>
+    <string name="nota_precarga">* Estos datos aparecerán precargados en cada acta.</string>
+
+    <!-- Login Fragment -->
+    <string name="titulo_login">SISTEMA DE ACTAS</string>
+    <string name="hint_legajo_inspector">Legajo del Inspector</string>
+    <string name="hint_contrasena">Contraseña</string>
+    <string name="btn_ingresar">INGRESAR</string>
+    <string name="msg_sincronizando">Sincronizando datos...</string>
+    <string name="msg_espere">Por favor, espere un momento.</string>
+    <string name="label_municipalidad">Municipalidad de</string>
+    <string name="ciudad_chivilcoy">CHIVILCOY</string>
+
+    <!-- Hoja de Ruta Fragment -->
+    <string name="titulo_hoja_ruta">HOJA DE RUTA</string>
+    <string name="hoy">(Hoy)</string>
+    <string name="label_pendientes">PENDIENTES</string>
+    <string name="label_realizadas">REALIZADAS</string>
+    <string name="hint_buscar">Buscar acta, dominio, persona o fecha...</string>
+    <string name="empty_borradores">No tenés borradores pendientes</string>
+    <string name="helper_nueva_acta">Tocá NUEVA ACTA para iniciar un registro</string>
+    <string name="btn_nueva_acta_mayus">NUEVA ACTA</string>
+
+
+
+
+
     <string-array name="lista_infracciones">
         <item>ART.36 - Evadiendo señalizacion vial</item>
         <item>ART.36 - No respetando orden de detencion / No Detenerse / Darse a la fuga</item>

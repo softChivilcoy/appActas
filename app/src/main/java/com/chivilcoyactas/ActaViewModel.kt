@@ -20,8 +20,18 @@ import androidx.work.WorkRequest
 import androidx.work.workDataOf
 import com.chivilcoyactas.net.RetrofitClient
 import com.chivilcoyactas.net.SincronizacionWorker
+import com.chivilcoyactas.net.CalleSugerencia
+import com.chivilcoyactas.net.GeoValidarRequest
+import com.chivilcoyactas.net.GeoValidacionResponse
+import com.chivilcoyactas.net.GeoReversoResponse
+import com.chivilcoyactas.net.GeoGeocodeResponse
+import com.chivilcoyactas.net.GeoAutocompleteResponse
 import com.chivilcoyactas.utils.FileDownloader
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -72,6 +82,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     val listaFotos: LiveData<List<FotoItem>> get() = _listaFotos
 
     var modoSecuestroDerivado: Boolean = false
+    var tempSignatureBitmap: Bitmap? = null
     var firmaInfractorPath: String? = null
     var firmaInfractorUrlRemota: String? = null
     var firmaInspectorPath: String? = null
@@ -86,6 +97,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var idActaLocal: Long = 0L
     var idServer: Long? = null
     var currentActaId: Long? = 0L // 🚀 Agregado para compatibilidad con HojaRutaFragment
+    var ultimosRemotosDescargados: List<ItemHojaRuta> = emptyList() // 🚀 Para persistir remotos en Hoja de Ruta
 
     var tipoFormulario: TipoFormulario = TipoFormulario.TRANSITO
 
@@ -138,6 +150,436 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     private val _todosLosRolesInvolucrado = MutableLiveData<List<TipoRolInvolucradoEntity>>()
     val todosLosRolesInvolucrado: LiveData<List<TipoRolInvolucradoEntity>> get() = _todosLosRolesInvolucrado
 
+    // 📍 NUEVOS ESTADOS GEO
+    private val _sugerenciasGeo = MutableLiveData<List<CalleSugerencia>>()
+    val sugerenciasGeo: LiveData<List<CalleSugerencia>> get() = _sugerenciasGeo
+
+    private val _estaEnJurisdiccion = MutableLiveData<Boolean?>(null)
+    val estaEnJurisdiccion: LiveData<Boolean?> get() = _estaEnJurisdiccion
+
+    private val _alturaValida = MutableLiveData<Boolean?>(null)
+    val alturaValida: LiveData<Boolean?> get() = _alturaValida
+
+    private val _errorUbicacion = MutableLiveData<String?>(null)
+    val errorUbicacion: LiveData<String?> get() = _errorUbicacion
+
+    private val _cargandoGeo = MutableLiveData<Boolean>(false)
+    val cargandoGeo: LiveData<Boolean> get() = _cargandoGeo
+
+    fun setCargandoGeo(cargando: Boolean) {
+        _cargandoGeo.postValue(cargando)
+    }
+
+    // Variables para el lugar del hecho verificado
+    var calleVerificada: String = ""
+    var alturaVerificada: String = ""
+    var idCalleVerificada: String? = null
+    var localidadUbicacion: String = "CHIVILCOY"
+    var provinciaUbicacion: String = "BUENOS AIRES"
+    var latitudVerificada: Double? = null
+    var longitudVerificada: Double? = null
+
+    private val calleDao = db.calleDao()
+    private val ejidoDao = db.catalogoDao() // CatalogoDao tiene obtenerEjidoUrbano
+
+    /**
+     * Busca calles usando el nuevo servicio PHP Geo (Autocompletado predictivo)
+     * Prioriza Room (Caché Offline) y cae en API si no hay resultados locales.
+     */
+    fun buscarCallesGeo(query: String, scope: String = "local") {
+        if (query.length < 3) {
+            _sugerenciasGeo.postValue(emptyList())
+            return
+        }
+
+        viewModelScope.launch {
+            _cargandoGeo.postValue(true)
+            try {
+                // 1. Intentar búsqueda local primero (Offline First)
+                val locales = withContext(Dispatchers.IO) {
+                    calleDao.buscarCalles(query)
+                }
+
+                if (locales.isNotEmpty()) {
+                    _sugerenciasGeo.postValue(locales.map {
+                        CalleSugerencia(
+                            calleId = it.id,
+                            calle = it.nombre,
+                            texto = "${it.nombre}, Chivilcoy, Buenos Aires",
+                            zona = "Chivilcoy, Buenos Aires",
+                            alturaMinima = it.alt_ini_der ?: it.alt_ini_izq,
+                            alturaMaxima = it.alt_fin_der ?: it.alt_fin_izq
+                        )
+                    })
+                    return@launch
+                }
+
+                // 2. Si no hay nada local (o el scope es nacional), vamos a la API
+                val response = RetrofitClient.geoApiService.autocomplete(query, scope = scope)
+                if (response.isSuccessful && response.body()?.ok == true) {
+                    val sugerenciasRemotas = response.body()?.sugerencias ?: emptyList()
+                    
+                    // Mapeamos para combinar Calle + Zona (Localidad, Provincia)
+                    _sugerenciasGeo.postValue(sugerenciasRemotas.map {
+                        it.copy(
+                            texto = if (!it.zona.isNullOrBlank()) "${it.calle}, ${it.zona}" else it.texto
+                        )
+                    })
+                }
+            } catch (e: Exception) {
+                Log.e("ActaViewModel", "Error en autocomplete geo: ${e.message}")
+            } finally {
+                _cargandoGeo.postValue(false)
+            }
+        }
+    }
+
+    /**
+     * Valida si las coordenadas actuales caen dentro del partido de Chivilcoy
+     */
+    fun validarPuntoJurisdiccion(lat: Double, lon: Double) {
+        // Redundancia: Si la diferencia es ínfima y ya tenemos un resultado, no re-validamos
+        val diffLat = Math.abs(lat - latitud)
+        val diffLon = Math.abs(lon - longitud)
+        
+        if (diffLat < 0.00001 && diffLon < 0.00001 && _estaEnJurisdiccion.value != null) {
+            Log.d("ActaViewModel", "📍 Ignorando validación por redundancia (GPS estable)")
+            return
+        }
+
+        viewModelScope.launch {
+            _cargandoGeo.postValue(true)
+            try {
+                latitud = lat
+                longitud = lon
+                
+                // 🚀 ESTRATEGIA RESILIENTE: Primero validamos localmente si tenemos el ejido
+                val ejido = ejidoDao.obtenerEjidoUrbano()
+                var validadoLocal = false
+                if (ejido != null && ejido.coordenadas.isNotEmpty()) {
+                    validadoLocal = com.chivilcoyactas.utils.GeoUtils.estaDentroDelEjido(lat, lon, ejido.coordenadas)
+                    if (validadoLocal) {
+                        Log.d("ActaViewModel", "📍 Jurisdicción VALIDADA LOCALMENTE (Offline First)")
+                        _estaEnJurisdiccion.postValue(true)
+                    }
+                }
+
+                // Consultamos al servidor para confirmación oficial y logs
+                val response = try {
+                    RetrofitClient.geoApiService.validarPunto(GeoValidarRequest(lat, lon))
+                } catch (e: Exception) {
+                    null // Fallback al resultado local si el servidor no responde
+                }
+
+                if (response?.isSuccessful == true) {
+                    val estaDentroServer = response.body()?.dentro ?: false
+                    _estaEnJurisdiccion.postValue(estaDentroServer)
+                } else if (!validadoLocal) {
+                    // Si el servidor falla y no pudimos validar localmente, marcamos como fuera por seguridad
+                    _estaEnJurisdiccion.postValue(false)
+                }
+                
+                // Disparamos el reverso para obtener calle/altura con lógica de reintento para 629
+                obtenerDireccionConReintentos(lat, lon)
+
+            } catch (e: Exception) {
+                Log.e("ActaViewModel", "Error validando jurisdicción: ${e.message}")
+            } finally {
+                _cargandoGeo.postValue(false)
+            }
+        }
+    }
+
+    private suspend fun obtenerDireccionConReintentos(lat: Double, lon: Double, reintentos: Int = 2) {
+        var intento = 0
+        var exito = false
+        
+        while (intento <= reintentos && !exito) {
+            try {
+                val response = RetrofitClient.geoApiService.reverso(lat, lon)
+                if (response.isSuccessful) {
+                    val data = response.body()
+                    if (data != null && data.ok) {
+                        // 🚀 IMPORTANTE: El reverso de Google/OSM solo devuelve texto, NO ID de catálogo.
+                        // El ViewModel NO debe actualizar calleVerificada aquí para no bloquear 
+                        // el llenado inicial en el Fragment (que usa calleVerificada como guarda).
+                        
+                        localidad = data.localidad ?: "Chivilcoy"
+                        provincia = data.provincia ?: "Buenos Aires"
+                        if (data.dentroDelPartido) _estaEnJurisdiccion.postValue(true)
+
+                        _direccionReverso.postValue(data)
+                        exito = true
+                    }
+                } else if (response.code() == 629 || response.code() == 429) {
+                    intento++
+                    Log.w("ActaViewModel", "⚠️ HTTP ${response.code()} (Rate Limit). Reintento $intento...")
+                    kotlinx.coroutines.delay(1000L * intento) // Espera incremental
+                } else {
+                    break // Otro error no recuperable
+                }
+            } catch (e: Exception) {
+                intento++
+                kotlinx.coroutines.delay(500)
+            }
+        }
+    }
+
+    private val _direccionReverso = MutableLiveData<GeoReversoResponse?>()
+    val direccionReverso: LiveData<GeoReversoResponse?> get() = _direccionReverso
+
+    private val _resultadoGeocode = MutableLiveData<GeoGeocodeResponse?>()
+    val resultadoGeocode: LiveData<GeoGeocodeResponse?> get() = _resultadoGeocode
+
+    private var geocodeJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Geocodificación directa (Forward) con búsqueda exhaustiva y resiliencia.
+     */
+    fun geocodificarDireccion(calleInput: String, alturaInput: String) {
+        geocodeJob?.cancel()
+        _errorUbicacion.value = null
+        geocodeJob = viewModelScope.launch {
+            _cargandoGeo.postValue(true)
+            try {
+                val consultas = generarVariantesBusqueda(calleInput, alturaInput)
+                var algunExito = false
+
+                for (query in consultas) {
+                    Log.d("ActaViewModel", "Intentando geocode: '$query'")
+                    val response = intentarGeocodeConReintentos(query)
+                    if (response?.isSuccessful == true) {
+                        val body = response.body()
+                        val res = body?.resultados?.firstOrNull()
+                        if (res != null) {
+                            latitud = res.lat
+                            longitud = res.lon
+                            
+                            // Preservamos el nombre original si es semánticamente similar para evitar saltos de teclado
+                            val calleFinal = if (!res.calle.isNullOrBlank()) res.calle else calleInput
+                            if (simplificar(calleVerificada) != simplificar(calleFinal)) {
+                                calleVerificada = calleFinal
+                            }
+                            
+                            // Si el resultado es de tipo calle (sin altura específica) pero el usuario ingresó una,
+                            // intentamos validar contra los rangos locales de CalleEntity.
+                            val alturaInt = alturaInput.toIntOrNull()
+                            if (res.precision == "street" && alturaInt != null) {
+                                withContext(Dispatchers.IO) {
+                                    val calleLocal = calleDao.buscarCallePorNombreExacto(calleFinal)
+                                    if (calleLocal != null) {
+                                        val minAlt = minOf(calleLocal.alt_ini_der ?: 99999, calleLocal.alt_ini_izq ?: 99999)
+                                        val maxAlt = maxOf(calleLocal.alt_fin_der ?: 0, calleLocal.alt_fin_izq ?: 0)
+                                        
+                                        val estaEnRango = alturaInt in minAlt..maxAlt
+                                        
+                                        _alturaValida.postValue(estaEnRango)
+                                        if (estaEnRango) {
+                                            // 🚀 Interpolación geométrica: estimamos Lat/Lon proporcionalmente
+                                            if (calleLocal.lat_ini != null && calleLocal.lon_ini != null && 
+                                                calleLocal.lat_fin != null && calleLocal.lon_fin != null) {
+                                                
+                                                val factor = (alturaInt - minAlt).toDouble() / (maxAlt - minAlt).toDouble().coerceAtLeast(1.0)
+                                                val interpLat = calleLocal.lat_ini + (calleLocal.lat_fin - calleLocal.lat_ini) * factor
+                                                val interpLon = calleLocal.lon_ini + (calleLocal.lon_fin - calleLocal.lon_ini) * factor
+                                                
+                                                latitud = interpLat
+                                                longitud = interpLon
+                                                Log.d("ActaViewModel", "📍 Posición INTERPOLADA: $latitud, $longitud para altura $alturaInt")
+                                            } else {
+                                                Log.d("ActaViewModel", "Interpolación no disponible: Faltan coordenadas en CalleEntity")
+                                            }
+                                        } else {
+                                            Log.w("ActaViewModel", "⚠️ Altura $alturaInt fuera de rango local ($minAlt-$maxAlt) para $calleFinal")
+                                        }
+                                    } else {
+                                        _alturaValida.postValue(null) // No hay datos locales para validar
+                                    }
+                                }
+                            } else if (res.precision == "house_number") {
+                                _alturaValida.postValue(true) // Altura exacta confirmada por la API
+                            } else {
+                                _alturaValida.postValue(true) // Si no hay altura ingresada o precisión genérica aceptable
+                            }
+
+                            alturaVerificada = res.altura?.toString() ?: alturaInput
+                            _resultadoGeocode.postValue(body)
+                            algunExito = true
+                            Log.i("ActaViewModel", "✅ ÉXITO con '$query' -> ${res.lat}, ${res.lon}")
+                            break
+                        }
+                    }
+                }
+                if (!algunExito) {
+                    Log.w("ActaViewModel", "❌ Ninguna consulta devolvió resultados para: $calleInput $alturaInput. Intentando Rescate Local...")
+                    
+                    // Fallback de Rescate Local: Si la API falló, buscamos la calle en Room
+                    withContext(Dispatchers.IO) {
+                        val calleLocal = calleDao.buscarCallePorNombreExacto(calleInput)
+                        if (calleLocal != null) {
+                            Log.i("ActaViewModel", "✅ Rescate Local exitoso para: ${calleLocal.nombre}")
+                            // En un escenario real aquí podríamos disparar una búsqueda solo por calle a la API
+                            // o usar coordenadas aproximadas del eje si las tuviéramos en CalleEntity.
+                            // Por ahora, validamos al menos el rango de altura.
+                            val alturaInt = alturaInput.toIntOrNull()
+                            val estaEnRango = if (alturaInt != null) {
+                                val minAlt = minOf(calleLocal.alt_ini_der ?: 99999, calleLocal.alt_ini_izq ?: 99999)
+                                val maxAlt = maxOf(calleLocal.alt_fin_der ?: 0, calleLocal.alt_fin_izq ?: 0)
+                                alturaInt in minAlt..maxAlt
+                            } else {
+                                true
+                            }
+                            
+                            if (estaEnRango) {
+                                calleVerificada = calleLocal.nombre
+                                alturaVerificada = alturaInput
+                                _alturaValida.postValue(true)
+
+                                // 🚀 Interpolación en Rescate Local (Offline)
+                                if (alturaInt != null && calleLocal.lat_ini != null && calleLocal.lon_ini != null && 
+                                    calleLocal.lat_fin != null && calleLocal.lon_fin != null) {
+                                    
+                                    val minAlt = minOf(calleLocal.alt_ini_der ?: 99999, calleLocal.alt_ini_izq ?: 99999)
+                                    val maxAlt = maxOf(calleLocal.alt_fin_der ?: 0, calleLocal.alt_fin_izq ?: 0)
+                                    
+                                    val factor = (alturaInt - minAlt).toDouble() / (maxAlt - minAlt).toDouble().coerceAtLeast(1.0)
+                                    val interpLat = calleLocal.lat_ini + (calleLocal.lat_fin - calleLocal.lat_ini) * factor
+                                    val interpLon = calleLocal.lon_ini + (calleLocal.lon_fin - calleLocal.lon_ini) * factor
+                                    
+                                    latitud = interpLat
+                                    longitud = interpLon
+                                    
+                                    // Notificamos al UI para que refresque el marcador con datos interpolados
+                                    val fakeResponse = com.chivilcoyactas.net.GeoGeocodeResponse(
+                                        ok = true,
+                                        resultados = listOf(
+                                            com.chivilcoyactas.net.GeocodeResultado(
+                                                nomenclatura = "${calleLocal.nombre} $alturaInt, Chivilcoy",
+                                                lat = interpLat,
+                                                lon = interpLon,
+                                                precision = "interpolated_offline",
+                                                calle = calleLocal.nombre,
+                                                altura = alturaInt
+                                            )
+                                        ),
+                                        fuente = "local_db"
+                                    )
+                                    _resultadoGeocode.postValue(fakeResponse)
+                                    Log.i("ActaViewModel", "📍 Posición INTERPOLADA OFFLINE: $latitud, $longitud")
+                                } else {
+                                    calleVerificada = calleLocal.nombre
+                                    alturaVerificada = alturaInput
+                                    _alturaValida.postValue(estaEnRango)
+                                    Log.i("ActaViewModel", "✅ Rescate Local (Sin Coordenadas): ${calleLocal.nombre}")
+                                }
+                            } else {
+                                Log.w("ActaViewModel", "⚠️ Altura $alturaInt fuera de rango local para ${calleLocal.nombre}")
+                                _alturaValida.postValue(false)
+                                _errorUbicacion.postValue("Altura fuera de rango catastral")
+                            }
+                        } else {
+                            Log.e("ActaViewModel", "❌ Error total: Calle no encontrada en API ni Base Local")
+                            _errorUbicacion.postValue("Dirección no encontrada")
+                            _alturaValida.postValue(null)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("ActaViewModel", "Error geocodificando: ${e.message}")
+            } finally {
+                _cargandoGeo.postValue(false)
+            }
+        }
+    }
+
+    private fun generarVariantesBusqueda(calle: String, altura: String): List<String> {
+        val loc = localidad.takeIf { it.isNotEmpty() } ?: "Chivilcoy"
+        
+        // Normalización de prefijos municipales: "C 01 - RIVADAVIA" -> "01", "RIVADAVIA"
+        // Soporta: "C 01", "C 01 - NOMBRE", "CALLE 01", "CALLE 01 - NOMBRE"
+        val regexMunicipal = Regex("^(?:C(?:ALLE)?\\s+)?(\\d+)(?:\\s*-\\s*(.+))?$", RegexOption.IGNORE_CASE)
+        val matchMuni = regexMunicipal.find(calle)
+        
+        val nroCalle = matchMuni?.groups?.get(1)?.value
+        val nombreCalle = matchMuni?.groups?.get(2)?.value?.trim()
+        
+        val calleBase = nombreCalle ?: calle
+            .replace(Regex("^(CALLE|AVENIDA|AV\\.?|PASAJE|PSJ\\.?|DIAGONAL|DIAG\\.?)\\s+", RegexOption.IGNORE_CASE), "").trim()
+
+        return buildList {
+            // A. Si tenemos altura, agotamos las posibilidades con ella
+            if (altura.isNotEmpty()) {
+                // 1. Nombre Base + Altura + Ciudad (Lo más efectivo en Nominatim)
+                if (calleBase.isNotEmpty() && calleBase != nroCalle) add("$calleBase $altura, $loc")
+                
+                // 2. Calle + Número + Altura + Ciudad (Formato municipal)
+                if (!nroCalle.isNullOrBlank()) {
+                    add("CALLE $nroCalle $altura, $loc")
+                    if (!nombreCalle.isNullOrBlank()) add("CALLE $nroCalle - $nombreCalle $altura, $loc")
+                }
+                // 3. Literal completo + Ciudad
+                add("$calle $altura, $loc")
+                // 4. Nombre Base + Altura (Sin ciudad, por si falla el match exacto)
+                if (calleBase.isNotEmpty()) add("$calleBase $altura")
+                // 5. Versión sin acentos
+                if (calleBase.isNotEmpty()) {
+                    val baseSinAcentos = java.text.Normalizer.normalize(calleBase, java.text.Normalizer.Form.NFD)
+                        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                    add("$baseSinAcentos $altura, $loc")
+                }
+            }
+            
+            // B. Rescate: Si la altura falla, buscamos al menos la calle para posicionar el mapa
+            if (calleBase.isNotEmpty()) add("$calleBase, $loc")
+            if (!nroCalle.isNullOrBlank()) add("CALLE $nroCalle, $loc")
+            if (calle.isNotEmpty()) add(calle)
+        }.distinct().filter { it.length > 3 }
+    }
+
+    private suspend fun intentarGeocodeConReintentos(query: String, reintentos: Int = 1): retrofit2.Response<GeoGeocodeResponse>? {
+        var intento = 0
+        while (intento <= reintentos) {
+            try {
+                val resp = RetrofitClient.geoApiService.geocode(query, "06", "06224", "local")
+                if (resp.isSuccessful) return resp
+                if (resp.code() == 629 || resp.code() == 429) {
+                    intento++
+                    kotlinx.coroutines.delay(800L * intento)
+                } else break
+            } catch (e: Exception) { intento++; kotlinx.coroutines.delay(300) }
+        }
+        return null
+    }
+
+    private fun simplificar(t: String): String = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        .replace(Regex("[\\-\u2013\u2014]"), "-")
+        .replaceFirst(Regex("^(?:(?:CALLE|AVENIDA|AV|PASAJE|PSJ|DIAGONAL|DIAG|C)\\.?\\s*)?(?:\\d+\\s*-\\s*)?", RegexOption.IGNORE_CASE), "")
+        .lowercase().trim()
+
+    /**
+     * Obtiene el resumen de actas del día actual (locales y borradores descargados)
+     */
+    fun obtenerResumenActasDelDia(): LiveData<List<ResumenActaDiaria>> {
+        val sdfDma = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+        val sdfAmd = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val hoy = Date()
+        return db.actaDao().obtenerResumenActasDelDia(sdfDma.format(hoy), sdfAmd.format(hoy))
+    }
+
+    /**
+     * Recarga la lista de calles oficial desde Room para validación offline.
+     */
+    fun refrescarCallesOficiales() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val entities = calleDao.buscarCalles("", limit = 1000)
+            if (entities.isNotEmpty()) {
+                _callesStrings.postValue(entities.map { it.nombre })
+                Log.d("ActaViewModel", "Calles oficiales actualizadas: ${entities.size} registros.")
+            }
+        }
+    }
+
     fun precargarListasPesadas(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
             if (_faltasStrings.value.isNullOrEmpty()) {
@@ -146,40 +588,46 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 _faltasStrings.postValue(lista.map { "${it.codigo} - ${it.descripcionCorta}" })
             }
             if (_callesStrings.value.isNullOrEmpty()) {
-                val calles = context.resources.getStringArray(R.array.calles_chivilcoy_list).toList()
-                _callesStrings.postValue(calles)
+                val entities = calleDao.buscarCalles("", limit = 1000)
+                if (entities.isNotEmpty()) {
+                    _callesStrings.postValue(entities.map { it.nombre })
+                } else {
+                    // Fallback por si la DB está vacía aún
+                    val calles = context.resources.getStringArray(R.array.calles_chivilcoy_list).toList()
+                    _callesStrings.postValue(calles)
+                }
             }
             if (_paisesStrings.value.isNullOrEmpty()) {
                 val entities = catalogoDao.obtenerPaises()
                 _todosLosPaises.postValue(entities)
-                _paisesStrings.postValue(entities.map { it.nombre.uppercase() })
+                _paisesStrings.postValue(entities.map { it.nombre })
             }
             if (_provinciasStrings.value.isNullOrEmpty()) {
                 val entities = catalogoDao.obtenerProvincias()
                 _todasLasProvincias.postValue(entities)
-                _provinciasStrings.postValue(entities.map { it.nombre.uppercase() })
+                _provinciasStrings.postValue(entities.map { it.nombre })
             }
             if (_partidosStrings.value.isNullOrEmpty()) {
                 val provId = idProvincia ?: 1
                 val entities = catalogoDao.obtenerPartidosPorProvincia(provId)
                 _todosLosPartidos.postValue(entities)
-                _partidosStrings.postValue(entities.map { it.nombre.uppercase() })
+                _partidosStrings.postValue(entities.map { it.nombre })
             }
             if (_localidadesStrings.value.isNullOrEmpty()) {
                 val partId = idPartido ?: 1
                 val entities = catalogoDao.obtenerLocalidadesPorPartido(partId)
                 _todasLasLocalidades.postValue(entities)
-                _localidadesStrings.postValue(entities.map { it.nombre.uppercase() })
+                _localidadesStrings.postValue(entities.map { it.nombre })
             }
             if (_tiposVehiculoStrings.value.isNullOrEmpty()) {
                 val entities = catalogoDao.obtenerTiposVehiculos()
                 _todosLosTiposVehiculo.postValue(entities)
-                _tiposVehiculoStrings.postValue(entities.map { it.nombre.uppercase() })
+                _tiposVehiculoStrings.postValue(entities.map { it.nombre })
             }
             if (_marcasStrings.value.isNullOrEmpty()) {
                 val entities = catalogoDao.obtenerTodasLasMarcas()
                 _todasLasMarcas.postValue(entities)
-                _marcasStrings.postValue(entities.map { it.nombre.uppercase() })
+                _marcasStrings.postValue(entities.map { it.nombre })
             }
             if (_todosLosRolesInvolucrado.value.isNullOrEmpty()) {
                 _todosLosRolesInvolucrado.postValue(catalogoDao.obtenerTodosLosRolesInvolucrado())
@@ -309,7 +757,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
     var idPaisInfractor: Int? = 32
     var vinculoLugar: String = ""
 
-    var datosPersonasVinculadas: MutableMap<String, PersonaVinculada> = mutableMapOf()
+    // var datosPersonasVinculadas: MutableMap<String, PersonaVinculada> = mutableMapOf() // Eliminada duplicada
 
     val listaInfractores: List<PersonaVinculada>
         get() {
@@ -504,6 +952,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 idLocalidad = dto.idLocalidad,
                 nombreCalle = dto.nombreCalle ?: "",
                 alturaCalle = dto.alturaCalle?.toIntOrNull(),
+                idCalle = dto.idCalle, // 🚀 RECUPERAR ID DE CALLE DEL SERVIDOR
                 detalleReferencia = dto.detalleReferencia,
                 detalleFalta = dto.detalleFalta,
                 observaciones = dto.observaciones,
@@ -515,7 +964,9 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                 // 🚀 Usamos el estado real del servidor (ENVIADA para tránsito, BORRADOR para inspección)
                 estadoEnvio = dto.estado ?: "BORRADOR",
                 idInspector = getApplication<Application>().getSharedPreferences("SesionInspector", Context.MODE_PRIVATE).getInt("INSPECTOR_ID", -1),
-                ejidoUrbano = -1
+                ejidoUrbano = -1,
+                nombreLocalidad = dto.localidad ?: "CHIVILCOY",
+                nombreProvincia = dto.provincia ?: "BUENOS AIRES"
             )
 
             val idLocal = db.actaDao().insertarCabecera(actaCab)
@@ -779,8 +1230,11 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
             idProvincia = idProvincia,
             idPartido = idPartido,
             idLocalidad = idLocalidad,
+            nombreLocalidad = localidad,
+            nombreProvincia = provincia,
             nombreCalle = calle,
             alturaCalle = altura,
+            idCalle = idCalleVerificada, // 🚀 NUEVO: ID de Catálogo
             detallePiso = ubDepto,
             detalleReferencia = ubReferencia,
             idJuzgado = juzgadoAsignado,
@@ -1098,132 +1552,136 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
                 
-                // 1. Descarga de Fotos/Media de la Inspección
-                android.util.Log.d("ActaViewModel", "Fotos a procesar: ${acta.media.size}")
-                acta.media.forEach { m ->
-                    if (!m.urlRemota.isNullOrBlank() && (m.rutaArchivo.isNullOrBlank() || !File(m.rutaArchivo).exists())) {
-                        android.util.Log.d("ActaViewModel", "Descargando foto: ${m.urlRemota}")
-                        FileDownloader.descargarYGuardar(getApplication(), m.urlRemota, "actas")?.let { rutaLocal ->
-                            android.util.Log.d("ActaViewModel", "Foto descargada en: $rutaLocal")
-                            db.actaDao().actualizarRutaLocalMedia(m.id, rutaLocal)
-                            
-                            if (actaId == idActaLocal) {
-                                BitmapFactory.decodeFile(rutaLocal)?.let { b ->
-                                    withContext(Dispatchers.Main) {
-                                        val list = _listaFotos.value?.toMutableList() ?: mutableListOf()
-                                        val existingIndex = list.indexOfFirst { it.urlRemota == m.urlRemota }
-                                        if (existingIndex != -1) {
-                                            android.util.Log.d("ActaViewModel", "Actualizando bitmap en LiveData para ${m.urlRemota}")
-                                            list[existingIndex] = list[existingIndex].copy(rutaLocal = rutaLocal, bitmap = b)
-                                        } else {
-                                            list.add(FotoItem(b, rutaLocal, m.urlRemota))
-                                        }
-                                        _listaFotos.value = list
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        android.util.Log.d("ActaViewModel", "Foto omitida (ya existe o sin URL): ${m.rutaArchivo}")
-                    }
-                }
+                coroutineScope {
+                    val tasks = mutableListOf<Deferred<*>>()
 
-                // 🚀 NUEVO: Descarga de Firma de Inspector
-                if (!acta.cabecera.firmaInspectorUrlRemota.isNullOrBlank() && (acta.cabecera.firmaInspectorPath == null || !File(acta.cabecera.firmaInspectorPath!!).exists())) {
-                    FileDownloader.descargarYGuardar(getApplication(), acta.cabecera.firmaInspectorUrlRemota, "firmas")?.let { rutaInspector ->
-                        db.actaDao().actualizarRutaFirmaInspector(actaId, rutaInspector)
-                        if (actaId == idActaLocal) withContext(Dispatchers.Main) {
-                            firmaInspectorPath = rutaInspector
-                            refreshFirmas.value = true
-                        }
-                    }
-                }
-
-                // 2. Descarga de Firmas de Infractores/Vinculados
-                val sortedInfs = acta.infractores.sortedBy { it.id }
-                sortedInfs.forEachIndexed { index, inf ->
-                    if (!inf.firmaUrlRemota.isNullOrBlank() && (inf.firmaPath == null || !File(inf.firmaPath!!).exists())) {
-                        FileDownloader.descargarYGuardar(getApplication(), inf.firmaUrlRemota, "firmas")?.let { rutaFirma ->
-                            db.actaDao().actualizarRutaFirmaInfractor(inf.id, rutaFirma)
-                            
-                            if (actaId == idActaLocal) withContext(Dispatchers.Main) {
-                                // 🚀 EMPAREJAMIENTO POR ÍNDICE (Según el orden del servidor y listaInfractores)
-                                val vinculadosVM = listaInfractores
-                                if (index < vinculadosVM.size) {
-                                    val target = vinculadosVM[index]
-                                    val dniT = target.dni.replace(".", "").replace("-", "").trim()
-                                    val nomT = target.nombre.trim().lowercase()
-
-                                    // A. Actualizar firma principal si coincide con el target en esa posición
-                                    val dniVM = dniInfractor.replace(".", "").replace("-", "").trim()
-                                    val nomVM = ApellidoNombreInfractor.trim().lowercase()
-                                    if ((dniT.isNotEmpty() && dniT == dniVM) || (nomT.isNotEmpty() && nomT == nomVM)) {
-                                        firmaInfractorPath = rutaFirma
-                                    }
-
-                                    // B. Actualizar en el mapa de vinculados
-                                    for (entry in datosPersonasVinculadas) {
-                                        val p = entry.value
-                                        val dniP = p.dni.replace(".", "").replace("-", "").trim()
-                                        val nomP = p.nombre.trim().lowercase()
-                                        if ((dniT.isNotEmpty() && dniT == dniP) || (nomT.isNotEmpty() && nomT == nomP)) {
-                                            p.firmaPath = rutaFirma
-                                        }
-                                    }
+                    // 1. Descarga de Fotos/Media de la Inspección
+                    android.util.Log.d("ActaViewModel", "Fotos a procesar: ${acta.media.size}")
+                    acta.media.forEach { m ->
+                        if (!m.urlRemota.isNullOrBlank() && (m.rutaArchivo.isNullOrBlank() || !File(m.rutaArchivo).exists())) {
+                            tasks.add(async {
+                                android.util.Log.d("ActaViewModel", "Descargando foto: ${m.urlRemota}")
+                                FileDownloader.descargarYGuardar(getApplication(), m.urlRemota, "actas")?.let { rutaLocal ->
+                                    android.util.Log.d("ActaViewModel", "Foto descargada en: $rutaLocal")
+                                    db.actaDao().actualizarRutaLocalMedia(m.id, rutaLocal)
                                     
-                                    // C. Fallback por rol si el DNI/Nombre falló
-                                    val rol = inf.vinculoLugar ?: ""
-                                    if (rol.isNotEmpty()) {
-                                        datosPersonasVinculadas[rol]?.firmaPath = rutaFirma
-                                        
-                                        // 🚀 REFUERZO: En inspección, si es el primer vínculo y no hay firma principal, asignarla
-                                        if (firmaInfractorPath == null) {
-                                            firmaInfractorPath = rutaFirma
+                                    if (actaId == idActaLocal) {
+                                        BitmapFactory.decodeFile(rutaLocal)?.let { b ->
+                                            withContext(Dispatchers.Main) {
+                                                val list = _listaFotos.value?.toMutableList() ?: mutableListOf()
+                                                val existingIndex = list.indexOfFirst { it.urlRemota == m.urlRemota }
+                                                if (existingIndex != -1) {
+                                                    android.util.Log.d("ActaViewModel", "Actualizando bitmap en LiveData para ${m.urlRemota}")
+                                                    list[existingIndex] = list[existingIndex].copy(rutaLocal = rutaLocal, bitmap = b)
+                                                } else {
+                                                    list.add(FotoItem(b, rutaLocal, m.urlRemota))
+                                                }
+                                                _listaFotos.value = list
+                                            }
                                         }
                                     }
+                                }
+                            })
+                        }
+                    }
 
+                    // 🚀 Descarga de Firma de Inspector
+                    if (!acta.cabecera.firmaInspectorUrlRemota.isNullOrBlank() && (acta.cabecera.firmaInspectorPath == null || !File(acta.cabecera.firmaInspectorPath).exists())) {
+                        tasks.add(async {
+                            FileDownloader.descargarYGuardar(getApplication(), acta.cabecera.firmaInspectorUrlRemota, "firmas")?.let { rutaInspector ->
+                                db.actaDao().actualizarRutaFirmaInspector(actaId, rutaInspector)
+                                if (actaId == idActaLocal) withContext(Dispatchers.Main) {
+                                    firmaInspectorPath = rutaInspector
                                     refreshFirmas.value = true
                                 }
                             }
+                        })
+                    }
+
+                    // 2. Descarga de Firmas de Infractores/Vinculados
+                    val sortedInfs = acta.infractores.sortedBy { it.id }
+                    sortedInfs.forEachIndexed { index, inf ->
+                        if (!inf.firmaUrlRemota.isNullOrBlank() && (inf.firmaPath == null || !File(inf.firmaPath).exists())) {
+                            tasks.add(async {
+                                FileDownloader.descargarYGuardar(getApplication(), inf.firmaUrlRemota, "firmas")?.let { rutaFirma ->
+                                    db.actaDao().actualizarRutaFirmaInfractor(inf.id, rutaFirma)
+                                    
+                                    if (actaId == idActaLocal) withContext(Dispatchers.Main) {
+                                        val vinculadosVM = listaInfractores
+                                        if (index < vinculadosVM.size) {
+                                            val target = vinculadosVM[index]
+                                            val dniT = target.dni.replace(".", "").replace("-", "").trim()
+                                            val nomT = target.nombre.trim().lowercase()
+
+                                            val dniVM = dniInfractor.replace(".", "").replace("-", "").trim()
+                                            val nomVM = ApellidoNombreInfractor.trim().lowercase()
+                                            if ((dniT.isNotEmpty() && dniT == dniVM) || (nomT.isNotEmpty() && nomT == nomVM)) {
+                                                firmaInfractorPath = rutaFirma
+                                            }
+
+                                            for (entry in datosPersonasVinculadas) {
+                                                val p = entry.value
+                                                val dniP = p.dni.replace(".", "").replace("-", "").trim()
+                                                val nomP = p.nombre.trim().lowercase()
+                                                if ((dniT.isNotEmpty() && dniT == dniP) || (nomT.isNotEmpty() && nomT == nomP)) {
+                                                    p.firmaPath = rutaFirma
+                                                }
+                                            }
+                                            
+                                            val rol = inf.vinculoLugar ?: ""
+                                            if (rol.isNotEmpty()) {
+                                                datosPersonasVinculadas[rol]?.firmaPath = rutaFirma
+                                                if (firmaInfractorPath == null) {
+                                                    firmaInfractorPath = rutaFirma
+                                                }
+                                            }
+                                            refreshFirmas.value = true
+                                        }
+                                    }
+                                }
+                            })
                         }
                     }
-                }
 
-                // 3. Descarga de Firmas de Testigos
-                acta.testigos.forEach { t ->
-                    if (!t.firmaUrlRemota.isNullOrBlank() && (t.firmaPath == null || !File(t.firmaPath!!).exists())) {
-                        FileDownloader.descargarYGuardar(getApplication(), t.firmaUrlRemota, "firmas")?.let { rutaTestigo ->
-                            db.actaDao().actualizarRutaFirmaTestigo(t.id, rutaTestigo)
-                            
-                            if (actaId == idActaLocal) withContext(Dispatchers.Main) {
-                                val dniLimpioT = t.dniOriginal.replace(".", "").replace("-", "").trim()
-                                val dniLimpioT1 = Testigo1Dni.replace(".", "").replace("-", "").trim()
-                                val dniLimpioT2 = Testigo2Dni.replace(".", "").replace("-", "").trim()
+                    // 3. Descarga de Firmas de Testigos
+                    acta.testigos.forEach { t ->
+                        if (!t.firmaUrlRemota.isNullOrBlank() && (t.firmaPath == null || !File(t.firmaPath).exists())) {
+                            tasks.add(async {
+                                FileDownloader.descargarYGuardar(getApplication(), t.firmaUrlRemota, "firmas")?.let { rutaTestigo ->
+                                    db.actaDao().actualizarRutaFirmaTestigo(t.id, rutaTestigo)
+                                    
+                                    if (actaId == idActaLocal) withContext(Dispatchers.Main) {
+                                        val dniLimpioT = t.dniOriginal.replace(".", "").replace("-", "").trim()
+                                        val dniLimpioT1 = Testigo1Dni.replace(".", "").replace("-", "").trim()
+                                        val dniLimpioT2 = Testigo2Dni.replace(".", "").replace("-", "").trim()
 
-                                val nomLimpioT = t.nombreOriginal.trim().lowercase()
-                                val nomLimpioT1 = Testigo1Nombre.trim().lowercase()
-                                val nomLimpioT2 = Testigo2Nombre.trim().lowercase()
+                                        val nomLimpioT = t.nombreOriginal.trim().lowercase()
+                                        val nomLimpioT1 = Testigo1Nombre.trim().lowercase()
+                                        val nomLimpioT2 = Testigo2Nombre.trim().lowercase()
 
-                                val matchT1 = (dniLimpioT.isNotEmpty() && dniLimpioT == dniLimpioT1) || 
-                                              (dniLimpioT.isEmpty() && nomLimpioT.isNotEmpty() && nomLimpioT == nomLimpioT1)
-                                
-                                val matchT2 = (dniLimpioT.isNotEmpty() && dniLimpioT == dniLimpioT2) || 
-                                              (dniLimpioT.isEmpty() && nomLimpioT.isNotEmpty() && nomLimpioT == nomLimpioT2)
+                                        val matchT1 = (dniLimpioT.isNotEmpty() && dniLimpioT == dniLimpioT1) || 
+                                                      (dniLimpioT.isEmpty() && nomLimpioT.isNotEmpty() && nomLimpioT == nomLimpioT1)
+                                        
+                                        val matchT2 = (dniLimpioT.isNotEmpty() && dniLimpioT == dniLimpioT2) || 
+                                                      (dniLimpioT.isEmpty() && nomLimpioT.isNotEmpty() && nomLimpioT == nomLimpioT2)
 
-                                if (matchT1) {
-                                    Testigo1FirmaPath = rutaTestigo
-                                    refreshFirmas.value = true
+                                        if (matchT1) {
+                                            Testigo1FirmaPath = rutaTestigo
+                                        }
+                                        if (matchT2) {
+                                            Testigo2FirmaPath = rutaTestigo
+                                        }
+                                        refreshFirmas.value = true
+                                    }
                                 }
-                                if (matchT2) {
-                                    Testigo2FirmaPath = rutaTestigo
-                                    refreshFirmas.value = true
-                                }
-                            }
+                            })
                         }
                     }
+                    
+                    tasks.awaitAll()
+                    android.util.Log.d("ActaViewModel", "Descarga de archivos completada para acta: $actaId")
                 }
             } catch (e: Exception) {
-                // Error silencioso: si falla la red, el inspector sigue con el acta
                 android.util.Log.e("ActaViewModel", "Error en descarga de archivos: ${e.message}")
             }
         }
@@ -1273,7 +1731,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val entities = catalogoDao.obtenerPartidosPorProvincia(idProv)
             _todosLosPartidos.postValue(entities)
-            _partidosStrings.postValue(entities.map { it.nombre.uppercase() })
+            _partidosStrings.postValue(entities.map { it.nombre })
         }
     }
 
@@ -1281,7 +1739,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val entities = catalogoDao.obtenerLocalidadesPorPartido(idPart)
             _todasLasLocalidades.postValue(entities)
-            _localidadesStrings.postValue(entities.map { it.nombre.uppercase() })
+            _localidadesStrings.postValue(entities.map { it.nombre })
         }
     }
 
@@ -1297,6 +1755,7 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         fecha = ""
         hora = ""
         modoSecuestroDerivado = false
+        tempSignatureBitmap = null
         firmaInfractorPath = null
         firmaInspectorPath = null
         firmaInspectorBase64 = null
@@ -1314,6 +1773,11 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         if (!esOperativo) {
             calle = ""
             altura = null
+            idCalleVerificada = null
+            calleVerificada = ""
+            alturaVerificada = ""
+            latitudVerificada = null
+            longitudVerificada = null
             ubTieneDetalleAdicional = false
             ubDepto = ""
             ubReferencia = ""
@@ -1423,6 +1887,19 @@ class ActaViewModel(application: Application) : AndroidViewModel(application) {
         Testigo2FirmaUrlRemota = null
         seNiegaAFirmar = false
         observaciones = ""
+        _alturaValida.value = null
         _listaFotos.value = emptyList()
     }
+
+    data class DomicilioVerificadoGeo(
+        val calle: String,
+        val altura: String = "",
+        val localidad: String = "",
+        val provincia: String = "",
+        val calleId: String? = null,
+        val textoFormateado: String = ""
+    )
+
+    var datosPersonasVinculadas: MutableMap<String, PersonaVinculada> = mutableMapOf()
+    var domiciliosVerificadosGeo: MutableMap<String, DomicilioVerificadoGeo> = mutableMapOf()
 }
